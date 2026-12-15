@@ -264,6 +264,13 @@
   board.onpointercancel = () => { pointer = null; };
 
   render();
+  // The public Canvas package deliberately omits the optional 3D renderer.
+  if (typeof GameRenderer === 'undefined') {
+    view.hidden = byId('view-key').hidden = true;
+    view.parentElement.classList.add('flat-only');
+    byId('view-note').textContent = '平面版 · 支援完整遊戲規則。立體視角請用本機完整版。';
+    return;
+  }
   if (location.protocol === 'file:' || new URLSearchParams(location.search).get('view') === '2d') {
     byId('view-note').textContent = '平面模式 · 透過本機 HTTP 伺服器可載入 3D。';
     return;

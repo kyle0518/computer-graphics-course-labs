@@ -55,7 +55,7 @@ node --test
 - [play.js](play.js)：鍵盤、指標、計分、平面繪圖與雙模式切換。
 - [WebGL.js](WebGL.js)：OBJ 載入、材質、陰影、星空和攝影機；[index.html](index.html) 是操作介面入口。
 
-回報問題時，請附上瀏覽器版本、使用的視角、可重現的操作順序，以及是以本機檔案還是 HTTP 開啟。原有 [cuon-matrix.js](cuon-matrix.js) 與 [webgl-utils.js](webgl-utils.js) 的作者及授權聲明保留在各檔案內。
+回報問題時，請附上瀏覽器版本、使用的視角、可重現的操作順序，以及是以本機檔案還是 HTTP 開啟。原有 [cuon-matrix.js](cuon-matrix.js) 的作者標註與 [webgl-utils.js](webgl-utils.js) 的授權聲明保留在各檔案內。
 
 ### 瀏覽器與繪圖驗證
 
@@ -73,6 +73,15 @@ python tests/browser_smoke.py
 
 ### 發布到 GitHub Pages
 
-[Pages 工作流程](.github/workflows/pages.yml)只接受手動執行。前往 **Actions → Snake Pages → Run workflow**，選擇 `main`，不要勾選 **publish**，即可測試並打包網頁、必要的腳本和 3D 素材。一般推送不會自動發布。
+[Pages 工作流程](.github/workflows/pages.yml)只接受手動執行。前往 **Actions → Snake Pages → Run workflow**，選擇 `main`，不要勾選 **publish**，即可測試並打包平面版。一般推送不會自動發布。
+
+線上版只包含 `index.html`、`game.js`、`play.js`。狐狸、玫瑰和星空由 Canvas 直接繪製，計分、存檔、觸控與練習模式和本機版相同。專案內的狐狸模型檔名標示 PixelMannen，但模型、材質及天空盒的來源與授權資料不完整，因此公開展示包不含這些檔案，也不載入 WebGL 相關腳本。完整 3D 模式仍可依前述步驟在本機使用。
+
+在專案根目錄執行下列指令，就能建立與工作流程相同的展示包，並在桌面及手機尺寸測試操作。`_site` 必須尚未存在，避免舊檔案混入；若已產生過，請先將原目錄移到別處。
+
+```sh
+node build-pages.js
+python tests/browser_smoke.py --pages
+```
 
 正式發布前，先在 **Settings → Pages → Source** 選擇 **GitHub Actions**，並將 `github-pages` 環境限制在 `main`，依需要設定審核者。再次手動執行、勾選 **publish**，成功後從部署工作開啟實際網址。本機遊玩不需設定 Pages。

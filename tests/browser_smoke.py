@@ -1,6 +1,7 @@
 """Optional browser check: run from the repository root with Playwright."""
 import argparse
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from threading import Thread
 
 from playwright.sync_api import sync_playwright
@@ -79,10 +80,47 @@ def check(page, url):
     print("PASS: deferred assets, paused recovery, WebGL, fallback and game over")
 
 
+def check_pages(page, url):
+    requested, errors = [], []
+    page.on("request", lambda request: requested.append(request.url))
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.clock.install()
+    page.goto(url)
+    page.clock.pause_at(page.evaluate("Date.now() + 500"))
+    assert page.locator("#view").is_hidden() and page.locator("#view-key").is_hidden()
+    assert "平面版" in page.locator("#view-note").inner_text()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.keyboard.press("v")
+    assert page.locator("#flat").is_visible()
+    page.locator("#play").click()
+    page.clock.run_for(1200)
+    page.locator("#play").click()
+    assert page.locator("#current-score").inner_text() == "1"
+    page.reload()
+    page.locator("#resume").click()
+    assert "已暫停" in page.locator("#status").inner_text()
+    page.keyboard.press("Space")
+    page.locator('[data-turn="up"]').click()
+    page.clock.run_for(1300)
+    assert "尋找玫瑰" in page.locator("#status").inner_text()
+    page.clock.run_for(1300)
+    assert "邊界" in page.locator("#status").inner_text()
+    page.locator("#reset").click()
+    page.locator("#assist").click()
+    assert "練習局" in page.locator("#status").inner_text()
+    assert set(requested) == {url, url + "game.js", url + "play.js"}, requested
+    assert not errors, errors
+    print("PASS: Canvas-only Pages, scoring, recovery, turn, collision and practice",
+          page.viewport_size)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--chromium", help="use a local Chromium executable")
+    parser.add_argument("--pages", action="store_true", help="check the packaged Canvas-only site")
     args = parser.parse_args()
+    if args.pages:
+        assert {p.name for p in Path("_site").iterdir()} == {"index.html", "game.js", "play.js"}
     with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
         Thread(target=server.serve_forever, daemon=True).start()
         try:
@@ -90,9 +128,14 @@ def main():
                 browser = p.chromium.launch(
                     executable_path=args.chromium, headless=True,
                     args=["--use-gl=angle", "--use-angle=swiftshader"])
-                page = browser.new_page(
+                url = f"http://127.0.0.1:{server.server_port}/"
+                mobile = browser.new_page(
                     viewport={"width": 375, "height": 810}, has_touch=True)
-                check(page, f"http://127.0.0.1:{server.server_port}/")
+                if args.pages:
+                    check_pages(mobile, url + "_site/")
+                    check_pages(browser.new_page(), url + "_site/")
+                else:
+                    check(mobile, url)
                 browser.close()
         finally:
             server.shutdown()
