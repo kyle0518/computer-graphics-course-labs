@@ -1,6 +1,7 @@
 """Exercise the actual original-course Pages package on the project URL."""
 import argparse
 from functools import partial
+from hashlib import sha256
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from shutil import copytree
@@ -33,14 +34,41 @@ INIT = """
         ++window.drawCount;
         return nativeDraw.apply(this, args);
     };
+    window.cubeMipmaps = 0;
+    const nativeMipmap = WebGL2RenderingContext.prototype.generateMipmap;
+    WebGL2RenderingContext.prototype.generateMipmap = function (target) {
+       if (target === this.TEXTURE_CUBE_MAP) ++window.cubeMipmaps;
+       return nativeMipmap.call(this, target);
+    };
     window.cubeFaces = new Set();
+    window.cubeFaceFlips = {};
     const nativeTexture = WebGL2RenderingContext.prototype.texImage2D;
     WebGL2RenderingContext.prototype.texImage2D = function (...args) {
-       if (args.length === 6 && args[0] >= this.TEXTURE_CUBE_MAP_POSITIVE_X
-           && args[0] <= this.TEXTURE_CUBE_MAP_NEGATIVE_Z) window.cubeFaces.add(args[0]);
-       return nativeTexture.apply(this, args);
+       if (args.length !== 6 || args[0] < this.TEXTURE_CUBE_MAP_POSITIVE_X
+           || args[0] > this.TEXTURE_CUBE_MAP_NEGATIVE_Z) {
+         return nativeTexture.apply(this, args);
+       }
+       const face = args[5].src.split('/').at(-1);
+       const item = this.UNPACK_FLIP_Y_WEBGL;
+       const previous = this.getParameter(item);
+       // Parity-only: reproduce the effective unpack state of the two orders
+       // observed on the archive, without buffering or rewriting any image.
+       const controlled = typeof window.archiveComparisonSkyFirst === 'boolean';
+       if (controlled) this.pixelStorei(item, Number(!window.archiveComparisonSkyFirst || face !== 'ny.png'));
+       try {
+         window.cubeFaces.add(args[0]);
+         window.cubeFaceFlips[face] = this.getParameter(item);
+         return nativeTexture.apply(this, args);
+       } finally {
+         if (controlled) this.pixelStorei(item, Number(previous));
+       }
     };
 """
+FINAL_READY = """() => document.body.dataset.originalState === 'ready' &&
+  gl instanceof WebGL2RenderingContext && [fox,rose,plane].every(a => a.length) &&
+  [foxImg, roseImg, normalMapImg].every(name => textures[name]) && window.cubeFaces.size === 6"""
+CHROMIUM_ARGS = ["--renderer-process-limit=1", "--num-raster-threads=1", "--disable-background-networking",
+                 "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
 NO_GL = """
     const native = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (type, ...args) {
@@ -81,10 +109,7 @@ def check(page, url, label, dest):
     clean = request_check(page, url)
     page.add_init_script(INIT)
     page.goto(url, wait_until="networkidle", timeout=55000)
-    page.wait_for_function("""() => document.body.dataset.originalState === 'ready' &&
-      gl instanceof WebGL2RenderingContext && [fox,rose,plane].every(a => a.length) &&
-      [foxImg, roseImg, normalMapImg].every(name => textures[name]) && window.cubeFaces.size === 6""",
-                          timeout=55000)
+    page.wait_for_function(FINAL_READY, timeout=55000, polling=100)
     data = page.evaluate("""() => {
       let bootErrors=[];
       for (let i=0; i<16; i++) {
@@ -92,11 +117,11 @@ def check(page, url, label, dest):
       }
       const drawBefore=drawCount; draw();
       return {view, moveX, moveZ, score:currentScore, draw:drawCount-drawBefore,
-              bootErrors, finalError:gl.getError(), cubeFaces:cubeFaces.size, planeAngle};
+              bootErrors, finalError:gl.getError(), cubeFaces:cubeFaces.size, cubeMipmaps, planeAngle};
     }""")
     assert data["view"] == "fpv" and data["score"] == 0 and data["moveX"] == .005
     assert data["moveZ"] == 0 and data["draw"] > 0 and data["cubeFaces"] == 6
-    assert data["finalError"] == 0, data
+    assert data["bootErrors"] == [] and data["finalError"] == 0 and data["cubeMipmaps"] == 2, data
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     capture(page, dest, label, "original-fpv")
     page.get_by_role("button", name="V 切換視角").click()
@@ -179,10 +204,98 @@ def fallback(browser, url, dest):
     print("PASS: unsupported WebGL reports honest status and separately labeled Canvas adaptation plays", flush=True)
 
 
+def missing_model(browser, url):
+    page = browser.new_page(viewport={"width": 800, "height": 800})
+    page.add_init_script(INIT)
+    page.route(url + "rose.obj", lambda route: route.fulfill(status=404, body="Not found"))
+    warnings = []
+    page.on("console", lambda message: warnings.append(message.text) if message.type == "warning" else None)
+    page.goto(url)
+    page.wait_for_function("document.body.dataset.originalState === 'unavailable'", polling=100)
+    assert page.evaluate("window.frame === null")
+    assert any("rose.obj (HTTP 404)" in warning for warning in warnings), warnings
+    assert page.locator("[data-original-error]").is_visible()
+    page.close()
+    print("PASS: missing rose model stops startup, shows the built-in fallback and reports HTTP 404", flush=True)
+
+
+def sample_framebuffers(browser, url, sky_first):
+    page = browser.new_page(viewport={"width": 1280, "height": 1080})
+    page.add_init_script(INIT + "\nwindow.archiveComparisonSkyFirst = " + str(sky_first).lower() + ";")
+    page.goto(url, wait_until="networkidle", timeout=55000)
+    page.wait_for_function(FINAL_READY, timeout=55000, polling=100)
+    result = page.evaluate("""async () => {
+      let bootErrors = [];
+      for (let i=0; i<16; i++) {
+        const error=gl.getError(); if(error===gl.NO_ERROR) break; bootErrors.push(error);
+      }
+      const ops = {setPerspective:0, lookAt:0};
+      const original = {};
+      for (const key of Object.keys(ops)) {
+        original[key] = Matrix4.prototype[key];
+        Matrix4.prototype[key] = function(...args) { ops[key]++; return original[key].apply(this,args); };
+      }
+      async function sample() {
+        const start = drawCount;
+        const counts = {...ops};
+        draw();
+        const bytes = new Uint8Array(canvas.width * canvas.height * 4);
+        gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,bytes);
+        if (gl.getError() !== gl.NO_ERROR || bytes.every(byte => byte === 0)) throw Error('readPixels failed');
+        const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+        return {
+          hash:Array.from(digest,b=>b.toString(16).padStart(2,'0')).join(''),
+          draws:drawCount-start, perspective:ops.setPerspective-counts.setPerspective,
+          lookAt:ops.lookAt-counts.lookAt, pixels:canvas.width*canvas.height
+        };
+      }
+      if (view !== 'fpv') throw Error('Initial camera changed');
+      const fpv = await sample();
+      document.dispatchEvent(new KeyboardEvent('keydown',{key:'v'}));
+      if (view !== 'tpv') throw Error('V no longer changes camera');
+      const tpv = await sample();
+      document.dispatchEvent(new KeyboardEvent('keydown',{key:'w'}));
+      for (let i=0; i<3; i++) window.frame();
+      const moved = await sample();
+      for (const key of Object.keys(ops)) Matrix4.prototype[key] = original[key];
+      return {fpv,tpv,moved,bootErrors,cubeMipmaps,cubeFaceFlips,moveX,moveZ,planeAngle,currentScore};
+    }""")
+    page.close()
+    return result
+
+
+def archive_parity(runner, chromium, base, url):
+    for sky_first in (True, False):
+        scenario = "sky-first unpack state" if sky_first else "normal-map-first unpack state"
+        profiles = []
+        for entry in (base, url):
+            browser = runner.chromium.launch(executable_path=chromium, args=CHROMIUM_ARGS)
+            try:
+                profiles.append(sample_framebuffers(browser, entry, sky_first))
+            finally:
+                browser.close()
+        archived, maintained = profiles
+        assert archived["cubeFaceFlips"] == maintained["cubeFaceFlips"], profiles
+        assert archived["cubeFaceFlips"]["ny.png"] != sky_first, profiles
+        for state in ("fpv", "tpv", "moved"):
+            a, b = archived[state], maintained[state]
+            assert a["hash"] == b["hash"] and a["draws"] == b["draws"] and a["pixels"] == b["pixels"], profiles
+            assert a["perspective"] == b["perspective"] + 1 and a["lookAt"] == b["lookAt"] + 1, profiles
+            print("Exact original framebuffer", scenario, state, b["hash"], b["pixels"], "pixels", flush=True)
+        for field in ("moveX", "moveZ", "planeAngle", "currentScore"):
+            assert archived[field] == maintained[field], profiles
+        assert maintained["bootErrors"] == [] and maintained["cubeMipmaps"] == 2, profiles
+        assert archived["cubeMipmaps"] == 7, profiles
+        print("Measured per frame:", archived["fpv"], "=>", maintained["fpv"],
+              "; cubemap mipmap calls", archived["cubeMipmaps"], "=>", maintained["cubeMipmaps"],
+              "; boot GL errors", archived["bootErrors"], "=>", maintained["bootErrors"], flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--chromium")
     parser.add_argument("--screenshots", type=Path)
+    parser.add_argument("--compare-archive", action="store_true", help="Compare exact original framebuffers and WebGL operation counts")
     run(parser.parse_args())
 
 
@@ -191,23 +304,36 @@ def run(args):
         args.screenshots.mkdir(parents=True, exist_ok=True)
     packed = Path("_site")
     assert {p.relative_to(packed).as_posix() for p in packed.rglob("*") if p.is_file()} == ORIGINAL_FILES
-    assert (packed / "WebGL.js").read_bytes() == Path("course-originals/final/WebGL.js").read_bytes()
+    archive = Path("course-originals/final/WebGL.js").read_bytes()
+    assert sha256(archive).hexdigest() == "f47ebb24735a6d63b7ddc8ea0708f990b4796e1c1196842fc3d1b819b2c3615d"
+    assert (packed / "WebGL.js").read_text().startswith("// Maintained derivation of the archived Little Prince renderer")
     with TemporaryDirectory() as tmp:
         copytree(packed, Path(tmp) / PROJECT.strip("/"))
+        if args.compare_archive:
+            copytree(packed, Path(tmp) / "archive")
+            (Path(tmp) / "archive/WebGL.js").write_bytes(archive)
         handler = partial(Quiet, directory=tmp)
         with ThreadingHTTPServer(("127.0.0.1",0), handler) as server:
             Thread(target=server.serve_forever, daemon=True).start()
             try:
-                url = f"http://127.0.0.1:{server.server_port}{PROJECT}"
+                host = f"http://127.0.0.1:{server.server_port}"
+                url = host + PROJECT
                 with sync_playwright() as runner:
-                    browser = runner.chromium.launch(executable_path=args.chromium,
-                      args=["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"])
                     for label,w,h in [("desktop",1280,1080),("phone",390,844)]:
-                        page = browser.new_page(viewport={"width":w,"height":h},has_touch=label=="phone")
-                        check(page,url,label,args.screenshots)
-                        page.close()
-                    fallback(browser,url,args.screenshots)
-                    browser.close()
+                        browser = runner.chromium.launch(executable_path=args.chromium, args=CHROMIUM_ARGS)
+                        try:
+                            page = browser.new_page(viewport={"width":w,"height":h},has_touch=label=="phone")
+                            check(page,url,label,args.screenshots)
+                        finally:
+                            browser.close()
+                    browser = runner.chromium.launch(executable_path=args.chromium, args=CHROMIUM_ARGS)
+                    try:
+                        fallback(browser,url,args.screenshots)
+                        missing_model(browser,url)
+                    finally:
+                        browser.close()
+                    if args.compare_archive:
+                        archive_parity(runner, args.chromium, host + "/archive/", url)
             finally:
                 server.shutdown()
 

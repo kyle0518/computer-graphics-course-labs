@@ -29,7 +29,7 @@ python -m http.server 8000 --bind 127.0.0.1 --directory _site
 
 開啟 [127.0.0.1:8000](http://127.0.0.1:8000/)。在 Windows，可用 `py -3` 代替 `python`。若 `_site` 已存在，請將它移開再重建，避免上一版檔案混入。`course-originals/final/` 保存原始 HTML 與 WebGL 程式；打包只加上導覽、清楚標示的錯誤狀態、觸控按鍵與手機尺度。本機源碼中的改編遊戲 `index.html` 與額外幾何、逆向運動學練習 `labs/` 保留作為獨立開發內容，不是線上三個原版的入口。
 
-原版期末作品的程式與入口對應 [原始公開 commit `8be8c48`](https://github.com/kyle0518/computer-graphics-course-labs/tree/8be8c48f77b156cc1fb4d431d6c740e5826db707)，渲染器保持逐位元組一致。HW1/HW2 在 course-faithful/ 重新撰寫最小的 WebGL 接線與頁面，重現原作幾何、配色、控制及限制；沒有把課堂起始模板、講義、說明文字或繳交內容打包。這是非官方課程展示；[素材與程式來源](course-site/credits.html)列出可辨識的署名與尚未確認的第三方來源，不把它們一併宣告成可任意再利用。
+期末作品保留 [原始公開 commit `8be8c48`](https://github.com/kyle0518/computer-graphics-course-labs/tree/8be8c48f77b156cc1fb4d431d6c740e5826db707) 的逐位元組原始碼與素材。線上程式由該原始碼及 `course-runtime/` 的維護程式組成，只修正啟動時的材質與載入錯誤、移除陰影繪製中未使用的相機計算；不改著色器、素材、視角、控制或計分。HW1/HW2 在 course-faithful/ 重新撰寫最小的 WebGL 接線與頁面，重現原作幾何、配色、控制及限制；沒有把課堂起始模板、講義、說明文字或繳交內容打包。這是非官方課程展示；[素材與程式來源](course-site/credits.html)列出可辨識的署名與尚未確認的第三方來源，不把它們一併宣告成可任意再利用。
 
 ## 驗證與發布
 
@@ -41,6 +41,6 @@ python -m playwright install chromium
 python tests/original_smoke.py
 ```
 
-有現成的 Chromium 可加 `--chromium /path/to/chromium`。這組測試用 GitHub Pages 的相對子路徑開啟 `_site`，檢查原版完整星空、相機切換、原版得分、兩個實驗原操作、手機縮放／觸控與不支援 WebGL 2 時的替代模式。
+有現成的 Chromium 可加 `--chromium /path/to/chromium`。這組測試用 GitHub Pages 的相對子路徑開啟 `_site`，檢查原版完整星空、相機切換、原版得分、兩個實驗原操作、手機縮放／觸控，以及模型載入失敗或不支援 WebGL 2 時的替代模式。加入 `--compare-archive`，可比較原始與線上維護版在同樣輸入下的 WebGL 像素雜湊及繪圖操作次數。
 
 [Pages 工作流程](.github/workflows/pages.yml)僅能在 `main` 手動執行；未勾選 `publish` 只建置，不部署。`build-pages.js` 逐檔核對原版素材摘要並列出完整打包清單；不發布無關模型、資料夾、報告或其他課堂素材。
