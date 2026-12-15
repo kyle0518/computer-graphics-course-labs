@@ -1,3 +1,7 @@
+// Renderer only. game.js owns the simulation, and play.js owns input and timing.
+const GameRenderer = (() => {
+'use strict';
+
 var VSHADER_SOURCE_ENVCUBE = `
   attribute vec4 a_Position;
   varying vec4 v_Position;
@@ -82,6 +86,8 @@ var FSHADER_SOURCE_BUMP = `
     uniform vec3 u_Color;
     uniform float u_shininess;
     uniform sampler2D u_Sampler0;
+    uniform vec2 u_Rose;
+    uniform float u_GridSize;
     uniform sampler2D u_ShadowMap;
     uniform highp mat4 u_normalMatrix;
     varying vec3 v_PositionInWorld;
@@ -124,7 +130,12 @@ var FSHADER_SOURCE_BUMP = `
         float depth = rgbaDepth.r;
         float visibility = (shadowCoord.z > depth + deMachThreshold) ? 0.3 : 1.0;
 
-        gl_FragColor = vec4( (ambient + diffuse + specular)*visibility, 1.0);
+        vec2 grid = abs(fract((v_PositionInWorld.xz + 5.0) * (u_GridSize / 10.0)) - 0.5);
+        float line = smoothstep(0.472, 0.499, max(grid.x, grid.y));
+        vec3 tile = mix((ambient + diffuse + specular * 0.15) * visibility,
+                        vec3(0.16, 0.25, 0.4), line * 0.7);
+        float ring = abs(length(v_PositionInWorld.xz - u_Rose) - 0.32);
+        gl_FragColor = vec4(mix(tile, vec3(1.0, 0.52, 0.46), 1.0 - smoothstep(0.02, 0.05, ring)), 1.0);
     }
 `;
 
@@ -220,18 +231,11 @@ function compileShader(gl, vShaderText, fShaderText){
     gl.shaderSource(vertexShader, vShaderText)
     gl.shaderSource(fragmentShader, fShaderText)
     //compile vertex shader
-    gl.compileShader(vertexShader)
-    if(!gl.getShaderParameter(vertexShader, gl.COMPILE_STATUS)){
-        console.log('vertex shader ereror');
-        var message = gl.getShaderInfoLog(vertexShader); 
-        console.log(message);//print shader compiling error message
-    }
-    //compile fragment shader
-    gl.compileShader(fragmentShader)
-    if(!gl.getShaderParameter(fragmentShader, gl.COMPILE_STATUS)){
-        console.log('fragment shader ereror');
-        var message = gl.getShaderInfoLog(fragmentShader);
-        console.log(message);//print shader compiling error message
+    for (const shader of [vertexShader, fragmentShader]) {
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        throw new Error(gl.getShaderInfoLog(shader));
+      }
     }
 
     /////link shader to program (by a self-define function)
@@ -241,10 +245,13 @@ function compileShader(gl, vShaderText, fShaderText){
     gl.linkProgram(program);
     //if not success, log the program info, and delete it.
     if(!gl.getProgramParameter(program, gl.LINK_STATUS)){
-        alert(gl.getProgramInfoLog(program) + "");
+        const error = gl.getProgramInfoLog(program);
         gl.deleteProgram(program);
+        throw new Error(error);
     }
 
+    gl.deleteShader(vertexShader);
+    gl.deleteShader(fragmentShader);
     return program;
 }
 
@@ -297,47 +304,20 @@ function initVertexBufferForLaterUse(gl, vertices, normals, texCoords, tagents, 
 /////The folloing three function is for creating vertex buffer, but link to shader to user later//////////
 //////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-var mouseLastX, mouseLastY;
-var mouseDragging = false;
-var angleX = 0, angleY = 0;
-var gl, canvas;
-var mvpMatrix;
-var modelMatrix;
-var normalMatrix;
-var nVertex;
-var cameraX = 0.0, cameraY = 0.0, cameraZ = 0.0;
-var cameraDirX = 0.01, cameraDirY = 0.01, cameraDirZ = -1;
-var lightX = 1, lightY = 10, lightZ = 3;
-var record = {};
-var rose = [];
-var fox = [];
-var pyramid = [];
-var sphere = [];
-var plane = [];
-var foxImg = 'texture.png'
-var roseImg = 'rose_texture.jpg'
-var textures = {};
-var moveX = 0;
-var moveZ = 0;
-var rotateAngle = 0;
-var foxAngle = 90;
-var lenght = 0;
-var newViewDir;
-var quadObj;
-var cubeMapTex;
-var offScreenWidth = 2048, offScreenHeight = 2048;
-var fbo;
-var cubeObj = [];
-var view = 'fpv'
-var roseX = getRandomPos(), roseZ = getRandomPos();
-var speed = 0.005;
-var dir = 'right';
-var planeAngle = 0;
-var normalMapImg = 'asteroid_normal_map.jpg';
-var cubeMvpFromLight, roseMvpFromLight, foxMvpFromLight, planeMvpFromLight;
-var currentScore = 0, bestScore = 0;
-var cheatMode = false;
-
+let angleX = 0, angleY = 0;
+let gl, canvas, programEnvCube, shadowProgram, program, programBump;
+let mvpMatrix, modelMatrix, normalMatrix, newViewDir;
+let cameraX, cameraY, cameraZ, cameraDirX, cameraDirY, cameraDirZ;
+const lightX = 1, lightY = 10, lightZ = 3;
+let rose, fox, plane, cubeObj, quadObj, cubeMapTex, fbo;
+const foxImg = 'texture.png';
+const roseImg = 'rose_texture.jpg';
+const normalMapImg = 'asteroid_normal_map.jpg';
+const textures = {};
+let moveX, moveZ, foxAngle, roseX, roseZ, planeAngle;
+const offScreenWidth = 1024, offScreenHeight = 1024;
+let cubeMvpFromLight, roseMvpFromLight, foxMvpFromLight, planeMvpFromLight;
+let trail = [], trailShadows = [];
 
 function initTexture(gl, img, imgName){
   var tex = gl.createTexture();
@@ -353,13 +333,31 @@ function initTexture(gl, img, imgName){
 }
 
 
-async function main(){
-    canvas = document.getElementById('webgl');
-    gl = canvas.getContext('webgl2');
-    if(!gl){
-        console.log('Failed to get the rendering context for WebGL');
-        return ;
-    }
+function loadImage(path) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error('Image not found: ' + path));
+    image.src = path;
+  });
+}
+
+async function loadMesh(path, bump = false) {
+  const response = await fetch(path);
+  if (!response.ok) throw new Error('Model not found: ' + path);
+  const model = parseOBJ(await response.text());
+  if (!model.geometries.length) throw new Error('Empty model: ' + path);
+  return model.geometries.map(({ data }) => {
+    const space = bump ? calculateTangentSpace(data.position, data.texcoord) : {};
+    return initVertexBufferForLaterUse(gl, data.position, data.normal, data.texcoord,
+      space.tagents, space.bitagents, space.crossTexCoords);
+  });
+}
+
+async function init(target) {
+    canvas = target;
+    gl = canvas.getContext('webgl2', { antialias: true });
+    if (!gl) throw new Error('WebGL 2 is unavailable');
 
     var quad = new Float32Array(
       [
@@ -377,8 +375,6 @@ async function main(){
     programEnvCube.u_viewDirectionProjectionInverse = gl.getUniformLocation(programEnvCube, 'u_viewDirectionProjectionInverse');
 
     quadObj = initVertexBufferForLaterUse(gl, quad);
-    cubeMapTex = initCubeTexture("px.png", "nx.png", "py.png", "ny.png", 
-                                      "pz.png", "nz.png", 512, 512);
 
     shadowProgram = compileShader(gl, VSHADER_SHADOW_SOURCE, FSHADER_SHADOW_SOURCE);
     shadowProgram.a_Position = gl.getAttribLocation(shadowProgram, 'a_Position');
@@ -425,95 +421,20 @@ async function main(){
     programBump.u_Sampler0 = gl.getUniformLocation(programBump, 'u_Sampler0');
     programBump.u_ShadowMap = gl.getUniformLocation(programBump, "u_ShadowMap");
 
-    var normalMapImage = new Image();
-    normalMapImage.onload = function(){initTexture(gl, normalMapImage, normalMapImg);};
-    normalMapImage.src = normalMapImg;
+    programBump.u_Rose = gl.getUniformLocation(programBump, 'u_Rose');
+    programBump.u_GridSize = gl.getUniformLocation(programBump, 'u_GridSize');
 
-    /////3D model rose
-    response = await fetch('rose.obj');
-    text = await response.text();
-    obj = parseOBJ(text);
-    for( let i=0; i < obj.geometries.length; i ++ ){
-      let o = initVertexBufferForLaterUse(gl, 
-                                          obj.geometries[i].data.position,
-                                          obj.geometries[i].data.normal, 
-                                          obj.geometries[i].data.texcoord);
-      rose.push(o);
-    }
-
-    let rimage = new Image();
-    rimage.onload = function(){initTexture(gl, rimage, roseImg);};
-    rimage.src = roseImg;
-
-    /////3D model fox
-    response = await fetch('low-poly-fox-by-pixelmannen.obj');
-    text = await response.text();
-    obj = parseOBJ(text);
-    for( let i=0; i < obj.geometries.length; i ++ ){
-      let o = initVertexBufferForLaterUse(gl, 
-                                          obj.geometries[i].data.position,
-                                          obj.geometries[i].data.normal, 
-                                          obj.geometries[i].data.texcoord);
-      fox.push(o);
-    }
-
-    
-    let fimage = new Image();
-    fimage.onload = function(){initTexture(gl, fimage, foxImg);};
-    fimage.src = foxImg;
-
-    /////3D model plane
-    response = await fetch('plane.obj');
-    text = await response.text();
-    obj = parseOBJ(text);
-    for( let i=0; i < obj.geometries.length; i ++ ){
-      let o = initVertexBufferForLaterUse(gl, 
-                                          obj.geometries[i].data.position,
-                                          obj.geometries[i].data.normal, 
-                                          obj.geometries[i].data.texcoord);
-      plane.push(o);
-    }
-
-    /////3D model sphere
-    response = await fetch('sphere.obj');
-    text = await response.text();
-    obj = parseOBJ(text);
-    for( let i=0; i < obj.geometries.length; i ++ ){
-      let o = initVertexBufferForLaterUse(gl, 
-                                          obj.geometries[i].data.position,
-                                          obj.geometries[i].data.normal, 
-                                          obj.geometries[i].data.texcoord);
-      sphere.push(o);
-    }
-
-    /////3D model pyramid
-    response = await fetch('pyramid.obj');
-    text = await response.text();
-    obj = parseOBJ(text);
-    for( let i=0; i < obj.geometries.length; i ++ ){
-      let o = initVertexBufferForLaterUse(gl, 
-                                          obj.geometries[i].data.position,
-                                          obj.geometries[i].data.normal, 
-                                          obj.geometries[i].data.texcoord);
-      pyramid.push(o);
-    }
-
-    //
-    response = await fetch('cube.obj');
-    text = await response.text();
-    obj = parseOBJ(text);
-    for( let i=0; i < obj.geometries.length; i ++ ){
-      let tagentSpace = calculateTangentSpace(obj.geometries[i].data.position, 
-                                              obj.geometries[i].data.texcoord);
-      let o = initVertexBufferForLaterUse(gl, 
-                                          obj.geometries[i].data.position,
-                                          obj.geometries[i].data.normal, 
-                                          obj.geometries[i].data.texcoord,
-                                          tagentSpace.tagents,
-                                          tagentSpace.bitagents,
-                                          tagentSpace.crossTexCoords);
-      cubeObj.push(o);
-    }
+    const sides = ['px.png', 'nx.png', 'py.png', 'ny.png', 'pz.png', 'nz.png'];
+    const maps = [normalMapImg, roseImg, foxImg];
+    const [meshes, sky, images] = await Promise.all([
+      Promise.all([loadMesh('rose.obj'), loadMesh('low-poly-fox-by-pixelmannen.obj'),
+                   loadMesh('plane.obj'), loadMesh('cube.obj', true)]),
+      Promise.all(sides.map(loadImage)),
+      Promise.all(maps.map(loadImage)),
+    ]);
+    [rose, fox, plane, cubeObj] = meshes;
+    cubeMapTex = initCubeTexture(sky);
+    maps.forEach((name, i) => initTexture(gl, images[i], name));
 
     fbo = initFrameBuffer(gl);
 
@@ -523,115 +444,43 @@ async function main(){
 
     gl.enable(gl.DEPTH_TEST);
 
-    var tick = function() {
-      
-      planeAngle += (currentScore + 1) / 50.0;
-      if(planeAngle >= 1440){
-        planeAngle = 0;
-      }
-      
-      if(cheatMode == true){
+}
 
-        if(moveX > roseX + 0.1){
-          dir = 'left';
-        }
-        else if(moveX < roseX - 0.1){
-          dir = 'right';
-        }
-        else if(moveZ > roseZ + 0.1){
-          dir = 'up';
-        }
-        else if(moveZ < roseZ - 0.1){
-          dir = 'down';
-        }
+function position(cell) {
+  const scale = 10 / SnakeGame.size;
+  return SnakeGame.coords(cell).map(coord => (coord + 0.5) * scale - 5);
+}
 
-      }
+function render(game, view) {
+  [moveX, moveZ] = position(game.body[0]);
+  [roseX, roseZ] = game.rose === null ? [100, 100] : position(game.rose);
+  foxAngle = { right: 90, up: 180, left: 270, down: 0 }[game.direction];
+  planeAngle = view.time * 0.012 % 360;
+  trail = game.body.slice(1).map(cell => {
+    const [x, z] = position(cell);
+    const matrix = new Matrix4();
+    matrix.translate(x, -0.7, z);
+    matrix.rotate(45, 0, 1, 0);
+    matrix.scale(0.24, 0.15, 0.24);
+    return matrix;
+  });
 
-      if(dir == 'right'){
-        foxAngle = 90;
-        if(view == 'fpv'){
-          cameraX += speed;
-        }
-        else{
-          record.cameraX += speed;
-        }
-        
-        moveX += speed;
-      }
-      else if(dir == 'left'){
-        foxAngle = 270;
-        if(view == 'fpv'){
-          cameraX -= speed;
-        }
-        else{
-          record.cameraX -= speed;
-        }
+  cameraX = view.close ? moveX : 0;
+  cameraY = view.close ? 6 : 20;
+  cameraZ = view.close ? moveZ + 5 : 8;
+  cameraDirX = 0;
+  cameraDirY = -0.9 - cameraY;
+  cameraDirZ = view.close ? -5 : -8;
+  angleX = view.close ? view.yaw : 0;
+  angleY = view.close ? view.pitch : 0;
+  draw();
+}
 
-        moveX -= speed;
-      }
-      else if(dir == 'up'){
-        foxAngle = 180;
-        if(view == 'fpv'){
-          cameraZ -= speed;
-        }
-        else{
-          record.cameraZ -= speed;
-        }
-
-        moveZ -= speed;
-      }
-      else if(dir == 'down'){
-        foxAngle = 0;
-        if(view == 'fpv'){
-          cameraZ += speed;
-        }
-        else{
-          record.cameraZ += speed;
-        }
-
-        moveZ += speed;
-      }
-
-      if(distance(moveX, moveZ, roseX, roseZ) < 0.3){
-        if(speed < 0.15){
-          speed += 0.001;
-        }
-        
-        roseX = getRandomPos();
-        roseZ = getRandomPos();
-        updateScore();
-      }
-
-      //console.log(moveX, moveZ);
-      if(moveX > 6 || moveX < -6 || moveZ > 6 || moveZ < -6){
-        speed = 0.005;
-        moveX = 0;
-        moveZ = 0;
-        if(view == 'fpv'){
-          cameraX = 0.0;
-          cameraY = 0.0;
-          cameraZ = 0.0;
-        }
-        else{
-          record.cameraX = 0.0;
-          record.cameraY = 0.0;
-          record.cameraZ = 0.0;
-        }
-
-        resetScore();
-        
-      }
-      
-      draw();
-      requestAnimationFrame(tick);
-  }
-  tick();
-
-    canvas.onmousedown = function(ev){mouseDown(ev)};
-    canvas.onmousemove = function(ev){mouseMove(ev)};
-    canvas.onmouseup = function(ev){mouseUp(ev)};
-    //canvas.onwheel = function(ev){scrollWheel(ev)};
-    document.onkeydown = function(ev){keydown(ev)};
+function planeTransform(matrix) {
+  // Keep the decorative plane clear of the playable board.
+  matrix.setRotate(planeAngle, 0, 1, 0);
+  matrix.translate(0, 0.8, 5.9);
+  matrix.scale(0.00016, 0.00016, 0.00016);
 }
 
 /////Call drawOneObject() here to draw all object one by one 
@@ -690,6 +539,7 @@ function drawOneObject(obj, mdlMatrix, newViewDir, mvpFromLight, colorR, colorG,
     gl.uniformMatrix4fv(program.u_MvpMatrixOfLight, false, mvpFromLight.elements);
     
     gl.uniform1i(program.u_withTexture, 0);
+    gl.disableVertexAttribArray(program.a_TexCoord);
 
     for( let i=0; i < obj.length; i ++ ){
       gl.activeTexture(gl.TEXTURE1);
@@ -926,152 +776,20 @@ function parseOBJ(text) {
   };
 }
 
-function mouseDown(ev){ 
-    var x = ev.clientX;
-    var y = ev.clientY;
-    var rect = ev.target.getBoundingClientRect();
-    if( rect.left <= x && x < rect.right && rect.top <= y && y < rect.bottom){
-        mouseLastX = x;
-        mouseLastY = y;
-        mouseDragging = true;
+function initCubeTexture(images) {
+  // Generate the mip chain once, after all six matching faces are defined.
+  const texture = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_CUBE_MAP, texture);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  images.forEach((image, i) => {
+    if (image.width !== image.height || image.width !== images[0].width) {
+      throw new Error('Cubemap faces must have identical square dimensions');
     }
-}
-
-function mouseUp(ev){ 
-    mouseDragging = false;
-}
-
-function mouseMove(ev){ 
-    var x = ev.clientX;
-    var y = ev.clientY;
-    if( mouseDragging ){
-        var factor = 100/canvas.height; //100 determine the spped you rotate the object
-        var dx = factor * (x - mouseLastX);
-        var dy = factor * (y - mouseLastY);
-
-        angleX += dx; //yes, x for y, y for x, this is right
-        angleY += dy;
-    }
-    mouseLastX = x;
-    mouseLastY = y;
-
-    draw();
-}
-
-function keydown(ev){ 
-  //implment keydown event here
-  let rotateMatrix = new Matrix4();
-  rotateMatrix.setRotate(angleY, 1, 0, 0);//for mouse rotation
-  rotateMatrix.rotate(angleX, 0, 1, 0);//for mouse rotation
-  var viewDir= new Vector3([cameraDirX, cameraDirY, cameraDirZ]);
-  newViewDir = rotateMatrix.multiplyVector3(viewDir);
-
-  if(ev.key == 'w'){ 
-     dir = 'up';
-     
-  }
-  else if(ev.key == 's'){
-    dir = 'down';
-    
-  }
-  else if(ev.key == 'a'){
-    dir = 'left';
-    
-  }
-  else if(ev.key == 'd'){
-    dir = 'right';
-    
-  }
-  else if(ev.key == 'v'){
-    if(view == 'fpv'){
-      view = 'tpv';
-      record.cameraX = cameraX;
-      record.cameraY = cameraY;
-      record.cameraZ = cameraZ;
-      record.cameraDirX = cameraDirX;
-      record.cameraDirY = cameraDirY;
-      record.cameraDirZ = cameraDirZ;
-      record.angleX = angleX;
-      record.angleY = angleY;
-
-      angleX = 0;
-      angleY = 0;
-      cameraX = 0.1;
-      cameraY = 15;
-      cameraZ = 15;
-      cameraDirX = -0.1;
-      cameraDirY = -1;
-      cameraDirZ = -1;
-    }
-    else{
-      view = 'fpv';
-      cameraX = record.cameraX;
-      cameraY = record.cameraY;
-      cameraZ = record.cameraZ;
-      cameraDirX = record.cameraDirX;
-      cameraDirY = record.cameraDirY;
-      cameraDirZ = record.cameraDirZ;
-      angleX = record.angleX;
-      angleY = record.angleY;
-    }
-  }
-  else if(ev.key == 'c'){
-    cheatMode = !cheatMode;
-  }
-
-  draw();
-}
-
-function initCubeTexture(posXName, negXName, posYName, negYName, 
-  posZName, negZName, imgWidth, imgHeight)
-{
-var texture = gl.createTexture();
-gl.bindTexture(gl.TEXTURE_CUBE_MAP, texture);
-
-const faceInfos = [
-{
-target: gl.TEXTURE_CUBE_MAP_POSITIVE_X,
-fName: posXName,
-},
-{
-target: gl.TEXTURE_CUBE_MAP_NEGATIVE_X,
-fName: negXName,
-},
-{
-target: gl.TEXTURE_CUBE_MAP_POSITIVE_Y,
-fName: posYName,
-},
-{
-target: gl.TEXTURE_CUBE_MAP_NEGATIVE_Y,
-fName: negYName,
-},
-{
-target: gl.TEXTURE_CUBE_MAP_POSITIVE_Z,
-fName: posZName,
-},
-{
-target: gl.TEXTURE_CUBE_MAP_NEGATIVE_Z,
-fName: negZName,
-},
-];
-faceInfos.forEach((faceInfo) => {
-const {target, fName} = faceInfo;
-// setup each face so it's immediately renderable
-gl.texImage2D(target, 0, gl.RGBA, imgWidth, imgHeight, 0, 
-gl.RGBA, gl.UNSIGNED_BYTE, null);
-
-var image = new Image();
-image.onload = function(){
-gl.bindTexture(gl.TEXTURE_CUBE_MAP, texture);
-gl.texImage2D(target, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
-gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
-};
-image.src = fName;
-});
-gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
-gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-
-return texture;
+    gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+  });
+  gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
+  gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  return texture;
 }
 
 function initFrameBuffer(gl){
@@ -1096,6 +814,9 @@ function initFrameBuffer(gl){
                             gl.TEXTURE_2D, texture, 0);
   gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, 
                               gl.RENDERBUFFER, depthBuffer);
+  if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+    throw new Error('Shadow framebuffer is incomplete');
+  }
   frameBuffer.texture = texture;
   return frameBuffer;
 }
@@ -1111,7 +832,7 @@ function drawScene(){
     newViewDir = rotateMatrix.multiplyVector3(viewDir);
 
     var vpFromCamera = new Matrix4();
-    vpFromCamera.setPerspective(60, 1, 1, 15);
+    vpFromCamera.setPerspective(30, 1, 1, 100);
     var viewMatrixRotationOnly = new Matrix4();
     viewMatrixRotationOnly.lookAt(cameraX, cameraY, cameraZ, 
                                 cameraX + newViewDir.elements[0], 
@@ -1138,6 +859,8 @@ function drawScene(){
     let mdlMatrix = new Matrix4(); //model matrix of objects
     
     gl.useProgram(programBump);
+    gl.uniform2f(programBump.u_Rose, roseX, roseZ);
+    gl.uniform1f(programBump.u_GridSize, SnakeGame.size);
     //Cube (ground)
     mdlMatrix.translate(0.0, -1.0, 0.0);
     mdlMatrix.scale(5, 0.1, 5);
@@ -1147,34 +870,21 @@ function drawScene(){
     //rose
     mdlMatrix.setIdentity();
     mdlMatrix.translate(roseX, -0.9, roseZ);
-    mdlMatrix.scale(0.01, 0.01, 0.01);
+    mdlMatrix.scale(0.012, 0.012, 0.012);
     drawOneObjectWithTexture(rose, mdlMatrix, newViewDir, roseMvpFromLight, roseImg);
 
     //fox
     mdlMatrix.setIdentity();
     mdlMatrix.translate(moveX, -0.9, moveZ);
     mdlMatrix.rotate(foxAngle, 0, 1, 0);
-    mdlMatrix.scale(0.01, 0.01, 0.01);
+    mdlMatrix.scale(0.0068, 0.0068, 0.0068);
     drawOneObjectWithTexture(fox, mdlMatrix, newViewDir, foxMvpFromLight, foxImg);
 
-    //plane
-    mdlMatrix.setIdentity();
-    if(planeAngle % 720 > 360){
-      mdlMatrix.rotate(planeAngle, 1, 1, 0);
-    }
-    else{
-      mdlMatrix.rotate(planeAngle, 1, -1, 0);
-    }
-    
-    mdlMatrix.translate(0, 6, 0);
-    mdlMatrix.scale(0.0005, 0.0005, 0.0005);
-    drawOneObject(plane, mdlMatrix, newViewDir, planeMvpFromLight, 196 / 255.0, 30 / 255.0, 58 / 255.0);
-    //draw the light point
-    mdlMatrix.setIdentity();
-    
-    mdlMatrix.translate(5.0, 5.0, 5.0);
-    mdlMatrix.scale(0.5, 0.5, 0.5);
-    //drawOneObject(sphere, mdlMatrix, newViewDir, 1.0, 1.0, 1.0);
+    trail.forEach((matrix, i) => {
+      drawOneObject(cubeObj, matrix, newViewDir, trailShadows[i], 1, 0.73, 0.31);
+    });
+    planeTransform(mdlMatrix);
+    drawOneObject(plane, mdlMatrix, newViewDir, planeMvpFromLight, 0.8, 0.16, 0.23);
 }
 
 function drawOffScene(){
@@ -1182,26 +892,8 @@ function drawOffScene(){
   gl.clearColor(0.0, 0.0, 0.0, 1);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
-  let rotateMatrix = new Matrix4();
-  rotateMatrix.setRotate(angleY, 1, 0, 0);//for mouse rotation
-  rotateMatrix.rotate(angleX, 0, 1, 0);//for mouse rotation
-  var viewDir= new Vector3([cameraDirX, cameraDirY, cameraDirZ]);
-  newViewDir = rotateMatrix.multiplyVector3(viewDir);
+  let mdlMatrix = new Matrix4();
 
-  var vpFromCamera = new Matrix4();
-  vpFromCamera.setPerspective(60, 1, 1, 15);
-  var viewMatrixRotationOnly = new Matrix4();
-  viewMatrixRotationOnly.lookAt(cameraX, cameraY, cameraZ, 
-                              cameraX + newViewDir.elements[0], 
-                              cameraY + newViewDir.elements[1], 
-                              cameraZ + newViewDir.elements[2], 
-                              0, 1, 0);
-  viewMatrixRotationOnly.elements[12] = 0; //ignore translation
-  viewMatrixRotationOnly.elements[13] = 0;
-  viewMatrixRotationOnly.elements[14] = 0;
-
-  let mdlMatrix = new Matrix4(); //model matrix of objects
-    
   //Cube (ground)
   mdlMatrix.translate(0.0, -1.0, 0.0);
   mdlMatrix.scale(5, 0.1, 5);
@@ -1210,38 +902,19 @@ function drawOffScene(){
   //rose
   mdlMatrix.setIdentity();
   mdlMatrix.translate(roseX, -0.9, roseZ);
-  mdlMatrix.scale(0.01, 0.01, 0.01);
+  mdlMatrix.scale(0.012, 0.012, 0.012);
   roseMvpFromLight = drawOneObjectOffScreen(rose, mdlMatrix, newViewDir);
 
   //fox
   mdlMatrix.setIdentity();
   mdlMatrix.translate(moveX, -0.9, moveZ);
   mdlMatrix.rotate(foxAngle, 0, 1, 0);
-  mdlMatrix.scale(0.01, 0.01, 0.01);
+  mdlMatrix.scale(0.0068, 0.0068, 0.0068);
   foxMvpFromLight = drawOneObjectOffScreen(fox, mdlMatrix, newViewDir);
 
-  //plane
-  mdlMatrix.setIdentity();
-  if(planeAngle % 720 > 360){
-    mdlMatrix.rotate(planeAngle, 1, 1, 0);
-  }
-  else{
-    mdlMatrix.rotate(planeAngle, 1, -1, 0);
-  }
-    
-  mdlMatrix.translate(0, 6, 0);
-  mdlMatrix.scale(0.0005, 0.0005, 0.0005);
+  trailShadows = trail.map(matrix => drawOneObjectOffScreen(cubeObj, matrix, newViewDir));
+  planeTransform(mdlMatrix);
   planeMvpFromLight = drawOneObjectOffScreen(plane, mdlMatrix, newViewDir);
-
-}
-
-function getRandomPos(){
-  let pos = Math.random() * 10 - 5;
-  return pos;
-}
-
-function distance(x1, y1, x2, y2){
-  return Math.sqrt(Math.pow(x1 - x2, 2) + Math.pow(y1 - y2, 2));
 }
 
 function drawOneObjectWithNormalMap(obj, mdlMatrix, newViewDir, mvpFromLight, colorR, colorG, colorB){
@@ -1355,17 +1028,5 @@ function calculateTangentSpace(position, texcoord){
   return obj;
 }
 
-function updateScore() {
-  currentScore += 1;
-  if(currentScore > bestScore){
-    bestScore = currentScore;
-  }
-
-  document.getElementById('current-score').innerHTML = "Current Score: " + currentScore;
-  document.getElementById('best-score').innerHTML = "  Best Score: " + bestScore;
-}
-
-function resetScore(){
-  currentScore = 0;
-  document.getElementById('current-score').innerHTML = "Current Score: " + currentScore;
-}
+return { init, render };
+})();
