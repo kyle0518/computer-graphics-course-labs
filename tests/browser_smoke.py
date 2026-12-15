@@ -84,7 +84,7 @@ def check(page, url):
     print("PASS: deferred assets, paused recovery, WebGL, fallback and game over")
 
 
-PROJECT = "/The-Little-Prince-Snake-Game/"
+PROJECT = "/computer-graphics-course-labs/"
 PAGES = {
     "index.html", "game.js", "play.js", "renderer/planet.mjs", "renderer/planet-geometry.mjs",
     "labs/index.html", "labs/shared/labs.css", "labs/shared/model.mjs", "labs/shared/stage.mjs",

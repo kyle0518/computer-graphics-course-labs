@@ -1,14 +1,14 @@
-# Computer Graphics Labs · 電腦圖學作品集
+# Computer Graphics Course Labs · 電腦圖學作品集
 
 兩個互動圖學實驗與期末作品 **The Little Prince Snake Game · 星途貪食蛇**。瀏覽器就能運作，不需要登入或安裝前端套件。
 
-**[Live Demo →](https://kyle0518.github.io/The-Little-Prince-Snake-Game/)** · 星途貪食蛇。遊戲頁下方的「電腦圖學作品集」可前往兩個實驗。
+**[Live Demo →](https://kyle0518.github.io/computer-graphics-course-labs/labs/)** · 從作品集挑選實驗或期末遊戲。
 
-| 作品 | 可以做什麼 | 原始碼入口 |
-| --- | --- | --- |
-| Lab 01 · Geometry Playground | 畫出六種幾何圖元，檢視三角扇如何填滿多邊形。 | [繪圖實驗](labs/geometry/index.html) |
-| Lab 02 · Articulated Arm | 移動底座、父子關節、前臂與夾爪，或指定手腕目標求解。 | [關節實驗](labs/articulated-arm/index.html) |
-| Final Project · The Little Prince Snake Game | 在 11 × 11 的小星球上收集玫瑰，避開邊界與星尾。 | [期末遊戲](index.html) |
+| 作品 | 可以做什麼 | 線上體驗 | 原始碼入口 |
+| --- | --- | --- | --- |
+| Lab 01 · Geometry Playground | 畫出六種幾何圖元，檢視三角扇如何填滿多邊形。 | [開啟繪圖實驗](https://kyle0518.github.io/computer-graphics-course-labs/labs/geometry/) | [原始碼](labs/geometry/index.html) |
+| Lab 02 · Articulated Arm | 移動底座、父子關節、前臂與夾爪，或指定手腕目標求解。 | [開啟關節實驗](https://kyle0518.github.io/computer-graphics-course-labs/labs/articulated-arm/) | [原始碼](labs/articulated-arm/index.html) |
+| Final Project · The Little Prince Snake Game | 在 11 × 11 的小星球上收集玫瑰，避開邊界與星尾。 | [玩期末遊戲](https://kyle0518.github.io/computer-graphics-course-labs/) | [原始碼](index.html) |
 
 ## 在本機開啟
 
@@ -94,4 +94,4 @@ python tests/browser_smoke.py
 
 [工作流程](.github/workflows/pages.yml)只接受手動執行。前往 **Actions → Computer Graphics Pages → Run workflow**，選擇 `main`，先不要勾選 **publish**，即可測試與打包。[打包清單](build-pages.js)不含作業文件、備份、測試、舊模型／貼圖或第三方 3D 輔助程式。
 
-Pages 的 **Source** 設為 **GitHub Actions**，部署使用 `github-pages` 環境且限於 `main`。核對打包結果後才勾選 **publish**。一直沿用既有根網址作為期末遊戲，作品集入口在 `labs/`。
+Pages 的 **Source** 設為 **GitHub Actions**，部署使用 `github-pages` 環境且限於 `main`。核對打包結果後才勾選 **publish**。網站根路徑開啟期末遊戲，作品集入口在 `labs/`。
