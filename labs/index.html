@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Computer Graphics Labs</title>
+  <meta name="description" content="Three interactive graphics studies: GPU primitives, hierarchical transforms, and a WebGL snake game.">
+  <link rel="stylesheet" href="./shared/labs.css">
+</head>
+<body>
+  <header class="bar">
+    <div class="wrap"><a class="brand" href="./"><span class="brand-mark" aria-hidden="true">CG</span> Graphics labs</a>
+      <a class="header-link" href="../">Snake game ↗</a></div>
+  </header>
+  <main class="wrap">
+    <section class="hero hero--course">
+      <span class="eyebrow meta">Course collection · 3 interactive studies</span>
+      <h1>Computer Graphics Labs</h1>
+      <p>Build a circle from triangles, pose a robot arm, then guide a fox across a little planet. Each study runs in the browser.</p>
+    </section>
+    <div class="studies">
+      <article class="study">
+        <svg class="study-cover" viewBox="0 0 400 190" aria-hidden="true">
+          <path d="M31 143H369M31 48H369M129 20V167M270 20V167" fill="none" stroke="#36516c"/>
+          <path d="M63 58h76v72H63z" fill="#c1a7ff"/>
+          <path d="m216 34 35 13 22 29v34l-22 28-35 13-35-13-22-28V76l22-29z" fill="#7af2c3"/>
+          <path d="M216 34l35 104m-35-104v117m0-117-57 76m57-76 57 76" fill="none" stroke="#1b544c" stroke-width="1.5"/>
+          <path d="m327 60 43 73h-86z" fill="#ffd089"/>
+        </svg>
+        <div class="study-copy">
+          <span class="meta">Lab 01 · Primitives</span>
+          <h2><a href="./geometry/">Geometry Playground</a></h2>
+          <p>Stamp points, strokes and shapes. Inspect how triangle fans turn vertices into visible surfaces.</p>
+          <a class="button button--primary" href="./geometry/">Open Geometry Lab →</a>
+        </div>
+      </article>
+      <article class="study">
+        <svg class="study-cover" viewBox="0 0 400 190" aria-hidden="true">
+          <path d="M56 156H350" stroke="#506984" stroke-width="5"/>
+          <path d="M146 117h55l15 36h-85z" fill="#7188a9"/>
+          <path d="m174 117-45-54 123-16" stroke="#c1a7ff" fill="none" stroke-width="19" stroke-linejoin="round" stroke-linecap="round"/>
+          <path d="m129 63 123-16" stroke="#7af2c3" stroke-width="15" stroke-linecap="round"/>
+          <path d="m252 47 31 8 13-5m-44-3 27-18 12 2" stroke="#ffd089" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="174" cy="117" r="13" fill="#192d48" stroke="#c1a7ff" stroke-width="4"/>
+          <circle cx="129" cy="63" r="12" fill="#192d48" stroke="#c1a7ff" stroke-width="4"/>
+          <circle cx="252" cy="47" r="8" fill="#192d48" stroke="#ffd089" stroke-width="3"/>
+        </svg>
+        <div class="study-copy">
+          <span class="meta">Lab 02 · Transforms</span>
+          <h2><a href="./articulated-arm/">Articulated Arm</a></h2>
+          <p>Rotate a parent joint and watch the joints below it follow. Or pick a target and let the arm solve its pose.</p>
+          <a class="button button--primary" href="./articulated-arm/">Open Transform Lab →</a>
+        </div>
+      </article>
+      <article class="study">
+        <svg class="study-cover" viewBox="0 0 400 190" aria-hidden="true">
+          <g fill="#759abf"><circle cx="64" cy="42" r="2"/><circle cx="97" cy="105" r="2"/><circle cx="308" cy="125" r="2"/><circle cx="284" cy="32" r="2"/><circle cx="344" cy="57" r="2"/></g>
+          <path d="M90 102c18 53 58 72 110 71 54 1 97-20 112-71z" fill="#315371"/>
+          <ellipse cx="201" cy="99" rx="111" ry="33" fill="#536d98"/>
+          <path d="M152 91l12-26 12 14 24-2 14-14 8 23-32 24-36-10z" fill="#ff985e"/>
+          <path d="m155 95 35 15 24-19-24 8z" fill="#fee4af"/>
+          <path d="M251 114v-27m0 18 14-9" stroke="#9bf0bc" fill="none" stroke-width="5"/>
+          <path d="m251 74 13 4 4 9-9 9-15-1-8-9 5-10z" fill="#ff8999"/>
+        </svg>
+        <div class="study-copy">
+          <span class="meta">Final project · WebGL game</span>
+          <h2><a href="../">The Little Prince Snake Game</a></h2>
+          <p>Collect roses and avoid your growing tail on an 11 × 11 board. An original procedural WebGL view and Canvas fallback share the same rules.</p>
+          <a class="button button--primary" href="../">Play Final Project →</a>
+        </div>
+      </article>
+    </div>
+    <footer>Built from three selected computer-graphics coursework projects. No account or install needed.</footer>
+  </main>
+</body>
+</html>

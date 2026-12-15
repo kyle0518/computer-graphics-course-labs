@@ -12,6 +12,10 @@
   const prompt = byId('prompt');
   const game = SnakeGame.create();
   const camera = { close: false, yaw: 0, pitch: 0, time: 0 };
+  const requestedView = new URLSearchParams(location.search).get('view');
+  const procedural = document.documentElement.dataset.renderer === 'procedural' || requestedView === 'procedural';
+  const legacy = typeof GameRenderer === 'undefined' ? null : GameRenderer;
+  let renderer = null;
   const bestKey = 'fox-snake.best.v1';
   const saveKey = 'fox-snake.paused.v1';
   let savedRound = null;
@@ -100,6 +104,7 @@
   function switchToFlat(message) {
     view.disabled = true;
     use3D = camera.close = false;
+    delete webgl.dataset.renderer;
     byId('view-note').textContent = message;
     render();
   }
@@ -137,7 +142,7 @@
   let lastRender = 0;
   function drawWebGL() {
     try {
-      GameRenderer.render(game, camera);
+      renderer.render(game, camera);
       lastRender = camera.time;
     } catch (error) {
       // The animated plane can also trigger a draw between board updates.
@@ -158,7 +163,7 @@
     if (before !== game.body[0] || game.phase !== 'running') render();
     // Only the orbiting plane moves between steps. Avoid redrawing the
     // shadow map at the monitor's refresh rate for that decoration alone.
-    else if (use3D && camera.time - lastRender >= 1000 / 30) drawWebGL();
+    else if (use3D && !procedural && camera.time - lastRender >= 1000 / 30) drawWebGL();
     if (game.phase === 'running') pendingFrame = requestAnimationFrame(tick);
   }
 
@@ -228,6 +233,8 @@
   document.addEventListener('keydown', event => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const key = event.key.toLowerCase();
+    // Space belongs to a focused button or link; the global shortcut is for the board.
+    if (key === ' ' && event.target.closest?.('button, a, input, select, textarea')) return;
     const controls = { ' ': play, c: assist, v: view, r: byId('reset') };
     if (!Object.hasOwn(keys, key) && !Object.hasOwn(controls, key)) return;
     event.preventDefault();
@@ -264,14 +271,13 @@
   board.onpointercancel = () => { pointer = null; };
 
   render();
-  // The public Canvas package deliberately omits the optional 3D renderer.
-  if (typeof GameRenderer === 'undefined') {
+  if (!procedural && !legacy) {
     view.hidden = byId('view-key').hidden = true;
     view.parentElement.classList.add('flat-only');
-    byId('view-note').textContent = '平面版 · 支援完整遊戲規則。立體視角請用本機完整版。';
+    byId('view-note').textContent = '平面版 · 支援完整遊戲規則。';
     return;
   }
-  if (location.protocol === 'file:' || new URLSearchParams(location.search).get('view') === '2d') {
+  if (location.protocol === 'file:') {
     byId('view-note').textContent = '平面模式 · 透過本機 HTTP 伺服器可載入 3D。';
     return;
   }
@@ -279,31 +285,45 @@
   let contextLost = false;
   webgl.addEventListener('webglcontextlost', () => {
     contextLost = true;
-    switchToFlat('3D 連線中斷，已保留本局並切換為平面模式。');
+    switchToFlat('WebGL 連線中斷，已保留本局並切換為平面模式。');
   });
 
-  function load3D() {
+  async function load3D() {
     deferred = false;
     view.disabled = true;
     byId('view-note').textContent = '正在載入 3D，可先用平面模式遊玩。';
     render();
-    GameRenderer.init(webgl).then(() => {
+    try {
+      if (procedural) {
+        const { createPlanet } = await import('./renderer/planet.mjs');
+        renderer = createPlanet(webgl, SnakeGame.size);
+      } else {
+        await legacy.init(webgl);
+        renderer = legacy;
+      }
       if (contextLost) return;
       view.disabled = false;
+      // Loading never interrupts a round already in motion.
       use3D = game.phase === 'ready' || game.phase === 'paused';
-      byId('view-note').textContent = '全景、跟隨、平面三種視角。跟隨時可用滑鼠拖曳，右上角顯示地圖。';
+      byId('view-note').textContent = procedural
+        ? 'WebGL 即時繪製 · 全景、跟隨、平面三種視角。所有立體模型由程式生成。'
+        : '全景、跟隨、平面三種視角。跟隨時可用滑鼠拖曳，右上角顯示地圖。';
       render();
-    }).catch(error => {
+    } catch (error) {
       console.warn('WebGL setup failed:', error);
-      switchToFlat('3D 未載入，仍可用平面模式遊玩。');
-    });
+      switchToFlat('此裝置無法載入 WebGL 2，已切換為平面模式。');
+    }
   }
 
-  // Keep the first mobile screen playable without downloading the large skybox.
-  if (matchMedia('(max-width: 790px), (pointer: coarse)').matches || navigator.connection?.saveData) {
+  const legacyDeferred = !procedural && (
+    matchMedia('(max-width: 790px), (pointer: coarse)').matches || navigator.connection?.saveData
+  );
+  if (requestedView === '2d' || legacyDeferred) {
     deferred = true;
     view.disabled = false;
-    byId('view-note').textContent = '平面模式已就緒。需要立體視角時按「載入 3D」（約 26 MiB）。';
+    byId('view-note').textContent = procedural
+      ? '已選擇平面模式。按「載入 3D」可開啟 WebGL 視角。'
+      : '平面模式已就緒。需要立體視角時按「載入 3D」（約 26 MiB）。';
     render();
   } else load3D();
 })();

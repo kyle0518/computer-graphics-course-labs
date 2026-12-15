@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Articulated Arm | Computer Graphics Labs</title>
+  <link rel="stylesheet" href="../shared/labs.css">
+  <script type="module" src="./arm.mjs"></script>
+</head>
+<body>
+  <header class="bar">
+    <div class="wrap"><a class="brand" href="../"><span class="brand-mark" aria-hidden="true">CG</span> Graphics labs</a>
+      <a class="header-link" href="../geometry/">Geometry Lab →</a></div>
+  </header>
+  <main class="wrap">
+    <div class="hero">
+      <span class="meta eyebrow">Lab 02 · Hierarchical transforms</span>
+      <h1>Articulated Arm</h1>
+      <p>Pose a two-link arm directly, or place a target and let the elbow and shoulder solve together.</p>
+    </div>
+    <noscript><p>This interactive lab needs JavaScript. The explanation below is still available.</p></noscript>
+    <div class="lab-grid">
+      <figure class="preview">
+        <div class="preview-bar"><span class="meta">02 / Kinematics workbench</span><span class="meta backend" data-badge role="status">Starting…</span></div>
+        <div class="stage" data-stage tabindex="0" aria-label="Arm workbench" aria-describedby="arm-keys">
+          <canvas data-gl aria-hidden="true"></canvas>
+          <canvas data-2d aria-hidden="true" hidden></canvas>
+          <p class="no-preview" data-unavailable hidden>Drawing is unavailable in this browser. The joint values and wrist coordinates are still usable.</p>
+        </div>
+        <figcaption class="caption" id="arm-keys">
+          <p>Click or tap a target. On the focused workbench, use arrows to move it; Escape releases it.</p>
+          <strong data-coordinates>Wrist —</strong>
+        </figcaption>
+      </figure>
+      <section class="panel" aria-label="Arm controls">
+        <fieldset>
+          <legend>Pose presets</legend>
+          <div class="controls">
+            <button type="button" data-pose="inspect">Inspect</button>
+            <button type="button" data-pose="reach">Reach</button>
+            <button type="button" data-pose="fold">Fold</button>
+          </div>
+        </fieldset>
+        <div class="ranges">
+          <label class="range-row" for="base"><span class="range-head">Base position <span data-value="base">0</span></span>
+            <input id="base" type="range" min="-140" max="140" value="0"></label>
+          <label class="range-row" for="shoulder"><span class="range-head">Shoulder <span data-value="shoulder">−132°</span></span>
+            <input id="shoulder" type="range" min="-180" max="180" value="-132"></label>
+          <label class="range-row" for="elbow"><span class="range-head">Elbow <span data-value="elbow">76°</span></span>
+            <input id="elbow" type="range" min="-180" max="180" value="76"></label>
+          <label class="range-row" for="extension"><span class="range-head">Forearm length <span data-value="extension">116</span></span>
+            <input id="extension" type="range" min="78" max="158" value="116"></label>
+          <label class="range-row" for="grip"><span class="range-head">Gripper angle <span data-value="grip">25°</span></span>
+            <input id="grip" type="range" min="0" max="50" value="25"></label>
+        </div>
+        <div class="actions">
+          <button type="button" data-bend disabled>Flip elbow bend</button>
+          <button type="button" data-release disabled>Release target</button>
+          <button type="button" data-reset>Reset</button>
+        </div>
+        <p class="hint" data-status role="status">Direct pose. Select a point to aim the wrist.</p>
+      </section>
+    </div>
+    <p class="details"><strong>Try it:</strong> set a target above the base and flip the elbow bend. Both poses place the wrist at the same coordinates. Move the base with the target locked; the angles change to compensate. If the target is out of reach, the arm shows the closest reachable wrist position.</p>
+    <footer><a href="../">← All graphics labs</a></footer>
+  </main>
+</body>
+</html>

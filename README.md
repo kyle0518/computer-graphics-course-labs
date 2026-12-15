@@ -1,26 +1,45 @@
-# The Little Prince Snake Game · 星途貪食蛇
+# Computer Graphics Labs · 電腦圖學作品集
 
-**[Live Demo →](https://kyle0518.github.io/The-Little-Prince-Snake-Game/)** · 直接玩平面版（支援鍵盤與觸控）
+兩個互動圖學實驗與期末作品 **The Little Prince Snake Game · 星途貪食蛇**。瀏覽器就能運作，不需要登入或安裝前端套件。
 
-帶狐狸在 11 × 11 的小星球上找玫瑰。每摘一朵，尾巴多一格、移動也更快。避開邊界與自己的星尾，填滿 121 格就過關。遊戲保留原有的狐狸、玫瑰模型和星空場景，也提供不需 WebGL 的平面玩法。
+**[Live Demo →](https://kyle0518.github.io/The-Little-Prince-Snake-Game/)** · 星途貪食蛇。遊戲頁下方的「電腦圖學作品集」可前往兩個實驗。
 
-## 直接開始
+| 作品 | 可以做什麼 | 原始碼入口 |
+| --- | --- | --- |
+| Lab 01 · Geometry Playground | 畫出六種幾何圖元，檢視三角扇如何填滿多邊形。 | [繪圖實驗](labs/geometry/index.html) |
+| Lab 02 · Articulated Arm | 移動底座、父子關節、前臂與夾爪，或指定手腕目標求解。 | [關節實驗](labs/articulated-arm/index.html) |
+| Final Project · The Little Prince Snake Game | 在 11 × 11 的小星球上收集玫瑰，避開邊界與星尾。 | [期末遊戲](index.html) |
 
-**平面模式，不需安裝：** 下載並解壓縮完整專案，用支援 Canvas 的現代瀏覽器開啟 [index.html](index.html)。請保留相鄰的 JavaScript 檔案。直接開啟本機 HTML 不會發出模型或貼圖請求。
+## 在本機開啟
 
-**WebGL 2 模式：** 在專案根目錄啟動只供本機使用的靜態伺服器。以下範例使用 Python 3，不需安裝其他套件：
+支援 ES modules 和 Canvas 的現代瀏覽器即可。支援 WebGL 2 時可玩立體遊戲並使用實驗的 GPU 繪圖；否則使用 Canvas 2D。下載並解壓縮 repo，或用 Git 取得，在根目錄啟動靜態伺服器：
 
 ```sh
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-開啟 [http://127.0.0.1:8000/](http://127.0.0.1:8000/)。Windows 若只有 Python Launcher，請將 `python` 換成 `py -3`。結束時回到終端機按 `Ctrl+C`。
+- [實驗首頁](http://127.0.0.1:8000/labs/)：挑選兩個實驗與期末遊戲。Windows 若只有 Python Launcher，請以 `py -3` 代替 `python`；用完按 **Ctrl+C**。
+- [公開版同款 WebGL 遊戲](http://127.0.0.1:8000/?view=procedural)：狐狸、玫瑰、小行星和星空由程式生成。公開版預設使用這個視角；WebGL 不支援或中斷時，保留當前進度並切回 Canvas。
+- [平面遊戲](http://127.0.0.1:8000/?view=2d)：從 Canvas 開始。沒有伺服器時也可雙擊本機的 `index.html` 玩平面版。
+- [原始本機 WebGL 遊戲](http://127.0.0.1:8000/)：保留原有 OBJ、材質、陰影及天空盒。桌機自動載入，小螢幕、觸控或省流量模式可按「載入 3D」。完整資源約 26.4 MiB，不進入 GitHub Pages 展示包。
 
-- 桌面瀏覽器會自動載入立體場景。小螢幕、觸控裝置或啟用節省流量的瀏覽器會先進入平面模式，按「載入 3D」才下載模型和貼圖（13 個檔案，約 26.4 MiB）。載入時可以繼續玩，進行中的對局不會突然切換視角。
-- 想略過大型場景貼圖，直接開啟 [平面模式](http://127.0.0.1:8000/?view=2d)。兩種畫面共用同一套遊戲規則，不必重開一局。
-- 無法使用 WebGL 2、模型缺失或立體畫面中斷時，遊戲會改用平面模式。請確認是從專案根目錄啟動伺服器，且 `.obj`、`.png` 和 `.jpg` 都在原本位置。
+## Lab 01：Geometry Playground
 
-## 玩第一局
+1. 在[繪圖實驗](http://127.0.0.1:8000/labs/geometry/)按 **Clear**，選 **Circle**，把 **Circle segments** 調到 3，點一下畫板。
+2. 將 segments 調到 48，再蓋第二個圖形。切換 **Show triangles**；兩個 Circle 分別用 1 和 46 個三角形。
+3. 換點、橫線、直線、三角形或正方形。墨色、尺寸與分段數只作用於下一筆。畫板最多 128 筆，可復原、清空或重載範例。
+
+用滑鼠、觸控蓋印，或聚焦畫板後用方向鍵移動游標、**Shift+方向鍵** 微調、**Enter** 蓋印。*Fill triangles* 只計入形狀本身，不計拆解線或游標。
+
+## Lab 02：Articulated Arm
+
+1. 在[關節實驗](http://127.0.0.1:8000/labs/articulated-arm/)選 **Inspect** 並調整 **Shoulder**，觀察下游結構如何跟著移動。
+2. 點一下底座上方。若可及，顯示 **Target reached**，下方列出手腕座標。
+3. 按 **Flip elbow bend**，肩、肘角度改變，但手腕留在同一點。移動底座或調整前臂長度，手臂會重新解算；若目標超出可及範圍，手腕停在最近的可及位置。
+
+畫板原點在左上，x 向右、y 向下。目標是手腕，不是夾爪尖端。聚焦畫板後可用方向鍵調整目標、**Shift** 微調，按 **Esc** 或 **Release target** 解除。直接調整肩或肘也會退出追蹤。
+
+## Final Project：星途貪食蛇
 
 1. 按 **空白鍵** 或「開始遊戲」。先不要轉彎：狐狸朝右走三格，就能摘到第一朵玫瑰。
 2. 「玫瑰」會顯示 **1**，身體從三格變成四格。再直走兩格就到最右側，請在下一步前轉向上或下。
@@ -41,49 +60,38 @@ python -m http.server 8000 --bind 127.0.0.1
 
 **練習局：** 按 C 再開始，觀察自動尋路如何繞開星尾。它每步重新計算到玫瑰的路線，不保證一定過關。只要本局開過自動，之後的分數就不再更新最佳紀錄，即使中途關閉也一樣。重置或再玩一局可恢復正常計分。
 
-## 規則、測試與開發
+## 測試與開發
 
-規則和繪圖分開運作。每步由 380 毫秒開始，每朵玫瑰縮短 12 毫秒，最快每步 115 毫秒。沒有吃到玫瑰時，尾端會在同一步離開，所以可以走進該格。起始佔三格，最高分為 **118**。
+規則和繪圖分開。蛇每步從 380 毫秒開始，每朵玫瑰縮短 12 毫秒，最快 115 毫秒；可進入同一步將離開的尾端。起始佔三格，最高分為 **118**。
 
-以 Node.js 18 以上在專案根目錄執行：
+在 Node.js 22 或以上執行，不需要 npm 安裝：
 
 ```sh
 node --test
+node build-pages.js
 ```
 
-測試涵蓋得分、成長、不同時間步長、暫停、存檔驗證、轉向佇列、碰撞、重新開始、自動尋路與滿盤勝利，不需瀏覽器。若修改畫面，請另外走完上述第一局，在跟隨視角確認小地圖及拖曳操作，再切到平面模式，確認得分和位置不會重設。
+測試涵蓋遊戲規則、三角扇面積與片數、指標座標、正逆向運動學和程序幾何。打包目錄 `_site` 必須尚未存在；若已用過，先把舊目錄移開。
 
-- [game.js](game.js)：棋盤、固定步長、碰撞、玫瑰生成與自動尋路。規則變更請附上 [game.test.js](game.test.js) 的回歸測試。
-- [play.js](play.js)：鍵盤、指標、計分、平面繪圖與雙模式切換。
-- [WebGL.js](WebGL.js)：OBJ 載入、材質、陰影、星空和攝影機；[index.html](index.html) 是操作介面入口。
-
-回報問題時，請附上瀏覽器版本、使用的視角、可重現的操作順序，以及是以本機檔案還是 HTTP 開啟。原有 [cuon-matrix.js](cuon-matrix.js) 的作者標註與 [webgl-utils.js](webgl-utils.js) 的授權聲明保留在各檔案內。
-
-### 瀏覽器與繪圖驗證
-
-另可在 Python 3 虛擬環境執行 [Chromium 測試](tests/browser_smoke.py)。這些套件只供開發測試使用，遊玩不需要安裝。
+可在 Python 虛擬環境中執行瀏覽器測試：
 
 ```sh
 python -m pip install "playwright>=1.45,<2"
 python -m playwright install chromium
+python tests/browser_smoke.py --pages
 python tests/browser_smoke.py
 ```
 
-已有 Chromium 可略過下載步驟，執行 `python tests/browser_smoke.py --chromium /path/to/chromium`。測試只開啟本機伺服器，模擬手機初次開啟、得分、暫停後重新載入、3D 切換與繪圖中斷。需要支援 WebGL 2 的 Chromium。
+已有 Chromium 時可加 `--chromium /path/to/chromium`。前一個測試用實際專案子路徑開啟打包結果，走桌機、手機、遊戲得分與續玩、視角、WebGL 中斷、兩個實驗及 Canvas 備援；後一個保護原有本機 WebGL。測試只用本機伺服器，遊玩不需要這些套件。
 
-星尾使用 WebGL 2 的實例繪製（instancing）。相同攝影機與場景下，將尾巴從 2 格增加到 60、120 格，不應增加每幀的繪製指令數。這個版本在無頭 Chromium 141 的量測是 `[21, 21, 21]`，更新前為 `[23, 139, 259]`。這是含陰影的繪製呼叫數，不是 FPS 或實體裝置的執行時間。
+- 實驗核心：[幾何與運動學](labs/shared/model.mjs)、[WebGL／Canvas 繪圖](labs/shared/stage.mjs)。
+- 期末作品：[遊戲規則](game.js)、[控制與畫面切換](play.js)、[程序式 WebGL](renderer/)。
+- 原始本機版保留 [WebGL.js](WebGL.js)、[cuon-matrix.js](cuon-matrix.js) 作者標註與 [webgl-utils.js](webgl-utils.js) 聲明。舊狐狸檔案標有 PixelMannen，但模型、材質與天空盒的來源或再發布條件未完整確認，不收進展示包。
 
-### 發布到 GitHub Pages
+回報問題時請提供瀏覽器、顯示模式與重現步驟。修改規則請附回歸測試；修改實驗請用桌機及觸控尺寸操作一次。公開版使用實例繪製星尾，尾巴變長不需增加繪圖呼叫數，不代表已量測實體裝置的 FPS。
 
-[Pages 工作流程](.github/workflows/pages.yml)只接受手動執行。前往 **Actions → Snake Pages → Run workflow**，選擇 `main`，不要勾選 **publish**，即可測試並打包平面版。一般推送不會自動發布。
+### GitHub Pages
 
-線上版只包含 `index.html`、`game.js`、`play.js`。狐狸、玫瑰和星空由 Canvas 直接繪製，計分、存檔、觸控與練習模式和本機版相同。專案內的狐狸模型檔名標示 PixelMannen，但模型、材質及天空盒的來源與授權資料不完整，因此公開展示包不含這些檔案，也不載入 WebGL 相關腳本。完整 3D 模式仍可依前述步驟在本機使用。
+[工作流程](.github/workflows/pages.yml)只接受手動執行。前往 **Actions → Computer Graphics Pages → Run workflow**，選擇 `main`，先不要勾選 **publish**，即可測試與打包。[打包清單](build-pages.js)不含作業文件、備份、測試、舊模型／貼圖或第三方 3D 輔助程式。
 
-在專案根目錄執行下列指令，就能建立與工作流程相同的展示包，並在桌面及手機尺寸測試操作。`_site` 必須尚未存在，避免舊檔案混入；若已產生過，請先將原目錄移到別處。
-
-```sh
-node build-pages.js
-python tests/browser_smoke.py --pages
-```
-
-正式發布前，先在 **Settings → Pages → Source** 選擇 **GitHub Actions**，並將 `github-pages` 環境限制在 `main`，依需要設定審核者。再次手動執行、勾選 **publish**，成功後從部署工作開啟實際網址。本機遊玩不需設定 Pages。
+Pages 的 **Source** 設為 **GitHub Actions**，部署使用 `github-pages` 環境且限於 `main`。核對打包結果後才勾選 **publish**。一直沿用既有根網址作為期末遊戲，作品集入口在 `labs/`。

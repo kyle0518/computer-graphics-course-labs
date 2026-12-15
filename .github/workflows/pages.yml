@@ -1,4 +1,4 @@
-name: Snake Pages
+name: Computer Graphics Pages
 # Manual by design: adding this workflow or pushing a fix never publishes a site.
 on:
   workflow_dispatch:

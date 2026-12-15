@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Geometry Playground | Computer Graphics Labs</title>
+  <link rel="stylesheet" href="../shared/labs.css">
+  <script type="module" src="./geometry.mjs"></script>
+</head>
+<body>
+  <header class="bar">
+    <div class="wrap"><a class="brand" href="../"><span class="brand-mark" aria-hidden="true">CG</span> Graphics labs</a>
+      <a class="header-link" href="../articulated-arm/">Transform Lab →</a></div>
+  </header>
+  <main class="wrap">
+    <div class="hero">
+      <span class="meta eyebrow">Lab 01 · Geometry</span>
+      <h1>Geometry Playground</h1>
+      <p>Stamp a primitive, then reveal the triangles the GPU uses to fill it.</p>
+    </div>
+    <noscript><p>This interactive lab needs JavaScript. The explanation below is still available.</p></noscript>
+    <div class="lab-grid">
+      <figure class="preview">
+        <div class="preview-bar"><span class="meta">01 / Drawing plane</span><span class="meta backend" data-badge role="status">Starting…</span></div>
+        <div class="stage" data-stage tabindex="0" aria-label="Drawing plane" aria-describedby="geometry-keys">
+          <canvas data-gl aria-hidden="true"></canvas>
+          <canvas data-2d aria-hidden="true" hidden></canvas>
+          <p class="no-preview" data-unavailable hidden>Drawing is unavailable in this browser. Use a browser that supports Canvas 2D or WebGL 2.</p>
+        </div>
+        <figcaption class="caption" id="geometry-keys">
+          <p>Click or tap to stamp. On the focused plane, use arrows to move, Enter to stamp.</p>
+          <strong data-count>0 marks</strong>
+        </figcaption>
+      </figure>
+      <section class="panel" aria-label="Drawing controls">
+        <fieldset>
+          <legend>Primitive</legend>
+          <div class="controls">
+            <button type="button" data-tool="point" aria-pressed="false">Point</button>
+            <button type="button" data-tool="horizontal" aria-pressed="false">Horizontal</button>
+            <button type="button" data-tool="vertical" aria-pressed="false">Vertical</button>
+            <button type="button" data-tool="triangle" aria-pressed="false">Triangle</button>
+            <button type="button" data-tool="square" aria-pressed="false">Square</button>
+            <button type="button" data-tool="circle" aria-pressed="true">Circle</button>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Ink</legend>
+          <div class="palette">
+            <button type="button" data-ink="mint" aria-pressed="true"><span class="swatch" style="--color: #7af2c3"></span>Mint</button>
+            <button type="button" data-ink="amber" aria-pressed="false"><span class="swatch" style="--color: #ffd089"></span>Amber</button>
+            <button type="button" data-ink="lilac" aria-pressed="false"><span class="swatch" style="--color: #c1a7ff"></span>Lilac</button>
+            <button type="button" data-ink="coral" aria-pressed="false"><span class="swatch" style="--color: #ff8d86"></span>Coral</button>
+          </div>
+        </fieldset>
+        <div class="ranges">
+          <label class="range-row" for="size"><span class="range-head">Size <span data-value="size">45</span></span>
+            <input id="size" type="range" min="12" max="96" value="45"></label>
+          <label class="range-row" for="segments"><span class="range-head">Circle segments <span data-value="segments">16</span></span>
+            <input id="segments" type="range" min="3" max="64" value="16"></label>
+        </div>
+        <p class="hint">Size and segments apply to the next mark. Hold Shift with an arrow key for finer placement.</p>
+        <div class="actions">
+          <button type="button" data-topology aria-pressed="false">Show triangles</button>
+          <button type="button" data-undo>Undo</button>
+          <button type="button" data-clear>Clear</button>
+          <button type="button" data-sample>Load specimens</button>
+        </div>
+        <p class="hint" data-status role="status">Specimens loaded. Add a mark to explore.</p>
+      </section>
+    </div>
+    <p class="details"><strong>Try it:</strong> clear the plane and set Circle to 3 segments. Stamp once, then raise it to 48 and stamp again. A convex polygon with <i>n</i> vertices needs <i>n − 2</i> triangles. The triangulation switch shows the fan; it does not change the polygon.</p>
+    <footer><a href="../">← All graphics labs</a></footer>
+  </main>
+</body>
+</html>
