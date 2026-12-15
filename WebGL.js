@@ -24,9 +24,10 @@ var FSHADER_SOURCE_ENVCUBE = `
 
 var VSHADER_SHADOW_SOURCE = `
       attribute vec4 a_Position;
+      attribute vec3 a_Offset;
       uniform mat4 u_MvpMatrix;
       void main(){
-          gl_Position = u_MvpMatrix * a_Position;
+          gl_Position = u_MvpMatrix * (a_Position + vec4(a_Offset, 0.0));
       }
   `;
 
@@ -141,6 +142,7 @@ var FSHADER_SOURCE_BUMP = `
 
 var VSHADER_SOURCE = `
     attribute vec4 a_Position;
+    attribute vec3 a_Offset;
     attribute vec4 a_Normal;
     attribute vec2 a_TexCoord;
     uniform mat4 u_MvpMatrix;
@@ -152,11 +154,12 @@ var VSHADER_SOURCE = `
     varying vec2 v_TexCoord;
     varying vec4 v_PositionFromLight;
     void main(){
-        gl_Position = u_MvpMatrix * a_Position;
-        v_PositionInWorld = (u_modelMatrix * a_Position).xyz; 
+        vec4 position = a_Position + vec4(a_Offset, 0.0);
+        gl_Position = u_MvpMatrix * position;
+        v_PositionInWorld = (u_modelMatrix * position).xyz;
         v_Normal = normalize(vec3(u_normalMatrix * a_Normal));
         v_TexCoord = a_TexCoord;
-        v_PositionFromLight = u_MvpMatrixOfLight * a_Position;
+        v_PositionFromLight = u_MvpMatrixOfLight * position;
     }    
 `;
 
@@ -317,7 +320,7 @@ const textures = {};
 let moveX, moveZ, foxAngle, roseX, roseZ, planeAngle;
 const offScreenWidth = 1024, offScreenHeight = 1024;
 let cubeMvpFromLight, roseMvpFromLight, foxMvpFromLight, planeMvpFromLight;
-let trail = [], trailShadows = [];
+let trail, trailShadow;
 
 function initTexture(gl, img, imgName){
   var tex = gl.createTexture();
@@ -437,6 +440,9 @@ async function init(target) {
     maps.forEach((name, i) => initTexture(gl, images[i], name));
 
     fbo = initFrameBuffer(gl);
+    trail = createTrail();
+    program.a_Offset = gl.getAttribLocation(program, 'a_Offset');
+    shadowProgram.a_Offset = gl.getAttribLocation(shadowProgram, 'a_Offset');
 
     mvpMatrix = new Matrix4();
     modelMatrix = new Matrix4();
@@ -451,19 +457,63 @@ function position(cell) {
   return SnakeGame.coords(cell).map(coord => (coord + 0.5) * scale - 5);
 }
 
+// Each segment is the same rotated cube. Store translations in cube-local
+// space so both the normal and shadow shaders can share one instance buffer.
+function createTrail() {
+  const model = new Matrix4();
+  model.setRotate(45, 0, 1, 0);
+  model.scale(0.24, 0.15, 0.24);
+  const inverse = new Matrix4().setInverseOf(model);
+  const cells = SnakeGame.size ** 2;
+  const offsets = Array.from({ length: cells }, (_, cell) => {
+    const [x, z] = position(cell);
+    return inverse.multiplyVector4(new Vector4([x, -0.7, z, 0])).elements.subarray(0, 3);
+  });
+  const data = new Float32Array(cells * 3);
+  const buffer = gl.createBuffer();
+  if (!buffer) throw new Error('Cannot create trail buffer');
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, gl.DYNAMIC_DRAW);
+  return { model, offsets, data, buffer, cells: [] };
+}
+
+function updateTrail(body) {
+  if (trail.cells.length === body.length - 1 &&
+      trail.cells.every((id, index) => id === body[index + 1])) return;
+  trail.cells = body.slice(1);
+  trail.cells.forEach((cell, i) => trail.data.set(trail.offsets[cell], i * 3));
+  gl.bindBuffer(gl.ARRAY_BUFFER, trail.buffer);
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, trail.data, 0, trail.cells.length * 3);
+}
+
+function clearOffsets(shader) {
+  gl.disableVertexAttribArray(shader.a_Offset);
+  gl.vertexAttribDivisor(shader.a_Offset, 0);
+  gl.vertexAttrib3f(shader.a_Offset, 0, 0, 0);
+}
+
+function drawMesh(shader, mesh, instanced) {
+  if (!instanced) {
+    gl.drawArrays(gl.TRIANGLES, 0, mesh.numVertices);
+    return;
+  }
+  const location = shader.a_Offset;
+  gl.bindBuffer(gl.ARRAY_BUFFER, trail.buffer);
+  gl.vertexAttribPointer(location, 3, gl.FLOAT, false, 0, 0);
+  gl.enableVertexAttribArray(location);
+  gl.vertexAttribDivisor(location, 1);
+  gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.numVertices, trail.cells.length);
+  // Attribute slots are shared with the other programs. Restore normal
+  // per-vertex indexing before drawing the plane or any textured models.
+  clearOffsets(shader);
+}
+
 function render(game, view) {
   [moveX, moveZ] = position(game.body[0]);
   [roseX, roseZ] = game.rose === null ? [100, 100] : position(game.rose);
   foxAngle = { right: 90, up: 180, left: 270, down: 0 }[game.direction];
   planeAngle = view.time * 0.012 % 360;
-  trail = game.body.slice(1).map(cell => {
-    const [x, z] = position(cell);
-    const matrix = new Matrix4();
-    matrix.translate(x, -0.7, z);
-    matrix.rotate(45, 0, 1, 0);
-    matrix.scale(0.24, 0.15, 0.24);
-    return matrix;
-  });
+  updateTrail(game.body);
 
   cameraX = view.close ? moveX : 0;
   cameraY = view.close ? 6 : 20;
@@ -499,7 +549,7 @@ function draw(){
 //obj: the object components
 //mdlMatrix: the model matrix without mouse rotation
 //colorR, G, B: object color
-function drawOneObject(obj, mdlMatrix, newViewDir, mvpFromLight, colorR, colorG, colorB){
+function drawOneObject(obj, mdlMatrix, newViewDir, mvpFromLight, colorR, colorG, colorB, instanced = false){
     //model Matrix (part of the mvp matrix)
     modelMatrix.setIdentity();
     //modelMatrix.setRotate(angleY, 1, 0, 0);//for mouse rotation
@@ -548,7 +598,7 @@ function drawOneObject(obj, mdlMatrix, newViewDir, mvpFromLight, colorR, colorG,
       
       initAttributeVariable(gl, program.a_Position, obj[i].vertexBuffer);
       initAttributeVariable(gl, program.a_Normal, obj[i].normalBuffer);
-      gl.drawArrays(gl.TRIANGLES, 0, obj[i].numVertices);
+      drawMesh(program, obj[i], instanced);
     }
 }
 
@@ -610,7 +660,7 @@ function drawOneObjectWithTexture(obj, mdlMatrix, newViewDir, mvpFromLight, img)
   }
 }
 
-function drawOneObjectOffScreen(obj, mdlMatrix, newViewDir){
+function drawOneObjectOffScreen(obj, mdlMatrix, newViewDir, instanced = false){
   var mvpFromLight = new Matrix4();
   let modelMatrix = new Matrix4();
   modelMatrix.multiply(mdlMatrix);
@@ -624,7 +674,7 @@ function drawOneObjectOffScreen(obj, mdlMatrix, newViewDir){
 
   for( let i=0; i < obj.length; i ++ ){
     initAttributeVariable(gl, shadowProgram.a_Position, obj[i].vertexBuffer);
-    gl.drawArrays(gl.TRIANGLES, 0, obj[i].numVertices);
+    drawMesh(shadowProgram, obj[i], instanced);
   }
 
   return mvpFromLight;
@@ -867,6 +917,7 @@ function drawScene(){
     drawOneObjectWithNormalMap(cubeObj, mdlMatrix, newViewDir, cubeMvpFromLight, 106 / 255.0, 122 / 255.0, 166 / 255.0);
     
     gl.useProgram(program);
+    clearOffsets(program);
     //rose
     mdlMatrix.setIdentity();
     mdlMatrix.translate(roseX, -0.9, roseZ);
@@ -880,15 +931,14 @@ function drawScene(){
     mdlMatrix.scale(0.0068, 0.0068, 0.0068);
     drawOneObjectWithTexture(fox, mdlMatrix, newViewDir, foxMvpFromLight, foxImg);
 
-    trail.forEach((matrix, i) => {
-      drawOneObject(cubeObj, matrix, newViewDir, trailShadows[i], 1, 0.73, 0.31);
-    });
+    drawOneObject(cubeObj, trail.model, newViewDir, trailShadow, 1, 0.73, 0.31, true);
     planeTransform(mdlMatrix);
     drawOneObject(plane, mdlMatrix, newViewDir, planeMvpFromLight, 0.8, 0.16, 0.23);
 }
 
 function drawOffScene(){
   gl.useProgram(shadowProgram);
+  clearOffsets(shadowProgram);
   gl.clearColor(0.0, 0.0, 0.0, 1);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
@@ -912,7 +962,7 @@ function drawOffScene(){
   mdlMatrix.scale(0.0068, 0.0068, 0.0068);
   foxMvpFromLight = drawOneObjectOffScreen(fox, mdlMatrix, newViewDir);
 
-  trailShadows = trail.map(matrix => drawOneObjectOffScreen(cubeObj, matrix, newViewDir));
+  trailShadow = drawOneObjectOffScreen(cubeObj, trail.model, newViewDir, true);
   planeTransform(mdlMatrix);
   planeMvpFromLight = drawOneObjectOffScreen(plane, mdlMatrix, newViewDir);
 }

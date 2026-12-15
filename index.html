@@ -29,6 +29,7 @@
     button:focus-visible { outline: 3px solid #9ae5ec; outline-offset: 3px; }
     #play { width: 100%; background: var(--gold); color: #20223a; border-color: var(--gold); }
     #assist[aria-pressed=true] { border-color: #ffa39a; color: #ffa39a; }
+    #resume { grid-column: 1 / -1; }
     .tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }
     .pad { display: grid; grid-template-columns: repeat(3, 3.6rem); gap: .35rem; justify-content: center; font-size: 1.35rem; }
     .pad button:first-child { grid-column: 2; }
@@ -80,6 +81,7 @@
         <button data-turn="down" aria-label="下">↓</button>
         <button data-turn="right" aria-label="右">→</button>
       </div>
+      <button id="resume" hidden>載入上局</button>
       <p id="view-note"></p>
       <p class="tips">吃到玫瑰，星尾會長一格。別撞上邊界或自己的尾巴。<br>
         WASD／方向鍵或滑動轉向，空白鍵開始或暫停，R 重置。V 切換視角，C 自動尋路。開啟自動後，本局後續得分不列入最佳紀錄。</p>

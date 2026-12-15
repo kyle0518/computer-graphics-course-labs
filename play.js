@@ -6,22 +6,39 @@
   const webgl = byId('webgl');
   const board = byId('board');
   const play = byId('play');
+  const resume = byId('resume');
   const assist = byId('assist');
   const view = byId('view');
   const prompt = byId('prompt');
   const game = SnakeGame.create();
   const camera = { close: false, yaw: 0, pitch: 0, time: 0 };
   const bestKey = 'fox-snake.best.v1';
+  const saveKey = 'fox-snake.paused.v1';
+  let savedRound = null;
   let best = 0;
+  let deferred = false;
   let use3D = false;
   let lastFrame = 0;
   let pendingFrame = null;
 
   try {
+    savedRound = SnakeGame.restore(localStorage.getItem(saveKey));
     const saved = Number(localStorage.getItem(bestKey));
     if (Number.isInteger(saved) && saved > 0 && saved <= SnakeGame.size ** 2 - 3) best = saved;
   } catch {
     // In a storage-restricted tab, keep a session-only score.
+  }
+
+  function checkpoint() {
+    // Store on pause/page exit, never on the animation hot path.
+    try { localStorage.setItem(saveKey, SnakeGame.snapshot(game)); }
+    catch { /* Playing does not require storage. */ }
+  }
+
+  function discardCheckpoint() {
+    savedRound = null;
+    try { localStorage.removeItem(saveKey); }
+    catch { /* Storage may be disabled. */ }
   }
 
   function paintFlat() {
@@ -88,6 +105,8 @@
   }
 
   function render() {
+    resume.hidden = game.phase !== 'ready' || !savedRound;
+    if (!resume.hidden) resume.textContent = `載入上局 · ${savedRound.score} 朵`;
     const running = game.phase === 'running';
     if (!game.assisted && game.score > best) {
       best = game.score;
@@ -107,24 +126,24 @@
     assist.disabled = ['won', 'lost'].includes(game.phase);
     assist.setAttribute('aria-pressed', String(game.autopilot));
     assist.textContent = game.autopilot ? '自動中' : '自動';
-    view.textContent = use3D ? (camera.close ? '跟隨視角' : '全景視角') : '平面視角';
+    view.textContent = deferred ? '載入 3D' : use3D ? (camera.close ? '跟隨視角' : '全景視角') : '平面視角';
     flat.hidden = use3D && !camera.close;
     flat.classList.toggle('mini', use3D && camera.close);
     webgl.hidden = !use3D;
     if (!flat.hidden) paintFlat();
-    if (use3D) {
-      try { drawWebGL(); }
-      catch (error) {
-        console.warn('WebGL renderer unavailable:', error);
-        switchToFlat('立體畫面無法顯示，已切換平面模式。');
-      }
-    }
+    if (use3D) drawWebGL();
   }
 
   let lastRender = 0;
   function drawWebGL() {
-    GameRenderer.render(game, camera);
-    lastRender = camera.time;
+    try {
+      GameRenderer.render(game, camera);
+      lastRender = camera.time;
+    } catch (error) {
+      // The animated plane can also trigger a draw between board updates.
+      console.warn('WebGL renderer unavailable:', error);
+      switchToFlat('立體畫面無法顯示，已切換平面模式。');
+    }
   }
 
   function tick(now) {
@@ -134,6 +153,7 @@
     lastFrame = now;
     const before = game.body[0];
     SnakeGame.advance(game, delta);
+    if (game.phase !== 'running') discardCheckpoint();
     camera.time += delta;
     if (before !== game.body[0] || game.phase !== 'running') render();
     // Only the orbiting plane moves between steps. Avoid redrawing the
@@ -154,6 +174,7 @@
 
   function steer(direction) {
     if (game.phase === 'ready') {
+      discardCheckpoint();
       SnakeGame.toggle(game);
       refresh();
     }
@@ -163,14 +184,36 @@
   function pause() {
     if (game.phase === 'running') {
       SnakeGame.toggle(game);
+      checkpoint();
       refresh();
     }
   }
 
-  play.onclick = () => { SnakeGame.toggle(game); refresh(); };
-  assist.onclick = () => { SnakeGame.assist(game); render(); };
-  byId('reset').onclick = () => { Object.assign(game, SnakeGame.create()); refresh(); };
+  play.onclick = () => {
+    if (game.phase === 'running') return pause();
+    if (game.phase === 'ready') discardCheckpoint();
+    SnakeGame.toggle(game);
+    refresh();
+  };
+  resume.onclick = () => {
+    if (!savedRound || game.phase !== 'ready') return;
+    Object.assign(game, savedRound);
+    savedRound = null;
+    refresh();
+    play.focus();
+  };
+  assist.onclick = () => {
+    SnakeGame.assist(game);
+    if (game.phase === 'paused') checkpoint();
+    render();
+  };
+  byId('reset').onclick = () => {
+    discardCheckpoint();
+    Object.assign(game, SnakeGame.create());
+    refresh();
+  };
   view.onclick = () => {
+    if (deferred) return load3D();
     if (!use3D) use3D = true;
     else if (!camera.close) camera.close = true;
     else use3D = camera.close = false;
@@ -193,6 +236,7 @@
     else controls[key].click();
   });
   window.addEventListener('blur', pause);
+  window.addEventListener('pagehide', pause);
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
   let pointer = null;
@@ -225,17 +269,34 @@
     return;
   }
 
-  byId('view-note').textContent = '正在載入 3D，可先用平面模式遊玩。';
+  let contextLost = false;
   webgl.addEventListener('webglcontextlost', () => {
+    contextLost = true;
     switchToFlat('3D 連線中斷，已保留本局並切換為平面模式。');
   });
-  GameRenderer.init(webgl).then(() => {
-    view.disabled = false;
-    use3D = game.phase === 'ready'; // Never change a live player's view on load.
-    byId('view-note').textContent = '全景、跟隨、平面三種視角。跟隨時可用滑鼠拖曳，右上角顯示地圖。';
+
+  function load3D() {
+    deferred = false;
+    view.disabled = true;
+    byId('view-note').textContent = '正在載入 3D，可先用平面模式遊玩。';
     render();
-  }).catch(error => {
-    console.warn('WebGL setup failed:', error);
-    switchToFlat('3D 未載入，仍可用平面模式遊玩。');
-  });
+    GameRenderer.init(webgl).then(() => {
+      if (contextLost) return;
+      view.disabled = false;
+      use3D = game.phase === 'ready' || game.phase === 'paused';
+      byId('view-note').textContent = '全景、跟隨、平面三種視角。跟隨時可用滑鼠拖曳，右上角顯示地圖。';
+      render();
+    }).catch(error => {
+      console.warn('WebGL setup failed:', error);
+      switchToFlat('3D 未載入，仍可用平面模式遊玩。');
+    });
+  }
+
+  // Keep the first mobile screen playable without downloading the large skybox.
+  if (matchMedia('(max-width: 790px), (pointer: coarse)').matches || navigator.connection?.saveData) {
+    deferred = true;
+    view.disabled = false;
+    byId('view-note').textContent = '平面模式已就緒。需要立體視角時按「載入 3D」（約 26 MiB）。';
+    render();
+  } else load3D();
 })();

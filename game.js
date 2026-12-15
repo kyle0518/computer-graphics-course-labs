@@ -47,6 +47,31 @@ const SnakeGame = (() => {
     return cell + dx + dy * size;
   }
 
+  // Keep only the board and intent needed to resume. Never trust scores,
+  // timers, drawing state or arbitrary properties from browser storage.
+  function snapshot(game) {
+    const { body, direction, rose, autopilot, assisted } = game;
+    return JSON.stringify({ body, direction, rose, autopilot, assisted });
+  }
+
+  function restore(text) {
+    let data;
+    try { data = JSON.parse(text); } catch { return null; }
+    if (!data || !Array.isArray(data.body)) return null;
+    const { body, direction, rose, autopilot, assisted } = data;
+    const cell = id => Number.isInteger(id) && id >= 0 && id < size * size;
+    if (body.length < 3 || body.length >= size * size || !body.every(cell) ||
+        new Set(body).size !== body.length || !cell(rose) || body.includes(rose) ||
+        typeof direction !== 'string' || !Object.hasOwn(directions, direction) ||
+        typeof assisted !== 'boolean' || typeof autopilot !== 'boolean' ||
+        (autopilot && !assisted) || neighbor(body[1], direction) !== body[0]) return null;
+    for (let i = 1; i < body.length; i++) {
+      if (!Object.keys(directions).some(d => neighbor(body[i], d) === body[i - 1])) return null;
+    }
+    return { ...create(), phase: 'paused', score: body.length - 3,
+      body, direction, rose, autopilot, assisted };
+  }
+
   function freeCell(body, random) {
     const occupied = new Set(body);
     const available = [];
@@ -105,7 +130,7 @@ const SnakeGame = (() => {
     }
   }
 
-  return { size, coords, create, toggle, turn, assist, step, advance, duration };
+  return { size, coords, create, toggle, turn, assist, step, advance, duration, snapshot, restore };
 })();
 
 if (typeof module !== 'undefined') module.exports = SnakeGame;

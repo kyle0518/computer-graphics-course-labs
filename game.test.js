@@ -97,3 +97,36 @@ test('a full board wins without searching indefinitely for an empty cell', () =>
   assert.equal(game.body.length, 121);
   assert.equal(game.score, 118);
 });
+
+test('resuming keeps the board, not stale turns, elapsed time or a trusted score', () => {
+  const game = start();
+  snake.advance(game, 1200, () => 0);
+  snake.turn(game, 'up');
+  snake.assist(game);
+  snake.assist(game);
+  snake.turn(game, 'down');
+  snake.toggle(game);
+  const data = JSON.parse(snake.snapshot(game));
+  const saved = snake.restore(JSON.stringify({ ...data, score: 117, phase: 'running' }));
+  assert.equal(saved.phase, 'paused');
+  assert.equal(saved.score, 1);
+  assert.equal(saved.assisted, true);
+  assert.equal(saved.autopilot, false);
+  assert.equal(saved.elapsed, 0);
+  assert.deepEqual(saved.turns, []);
+  assert.deepEqual(saved.body, game.body);
+  assert.equal(saved.rose, game.rose);
+  snake.toggle(saved);
+  snake.step(saved);
+  assert.equal(saved.body[0], 64);
+});
+
+test('corrupt checkpoints, disconnected segments, row wrap and occupied roses are ignored', () => {
+  const data = JSON.parse(snake.snapshot(start()));
+  for (const invalid of ['not JSON', 'null', 'false', '{}']) assert.equal(snake.restore(invalid), null);
+  for (const change of [
+    { body: [60, 59, 60] }, { body: [60, 59, 55] }, { body: [11, 10, 9] },
+    { body: [1, 0, -1] }, { body: [1, 0] }, { rose: 60 }, { rose: 121 },
+    { direction: 'left' }, { direction: null }, { autopilot: true, assisted: false },
+  ]) assert.equal(snake.restore(JSON.stringify({ ...data, ...change })), null);
+});
