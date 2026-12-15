@@ -1,0 +1,21 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>HW2 · Hierarchical crane</title></head>
+<body onload="main()">
+  <canvas id="webgl" width="400" height="400">This exercise uses a WebGL 2 canvas.</canvas>
+  <script src="../../cuon-matrix.js"></script>
+  <script src="../../lab-gpu.js"></script>
+  <script src="./WebGL.js"></script>
+  <div>
+    <label>Translate-X: <input type="range" min="-100" max="100" value="0" class="slider" id="Translate-X"></label>
+    <label>Translate-Y: <input type="range" min="-100" max="100" value="0" class="slider" id="Translate-Y"></label>
+  </div>
+  <div>
+    <label>Size: <input type="range" min="0" max="100" value="50" class="slider" id="Size"></label>
+    <label>First: <input type="range" min="-45" max="45" value="0" class="slider" id="jointForFirst"></label>
+    <label>Second: <input type="range" min="-45" max="45" value="0" class="slider" id="jointForSecond"></label>
+    <label>Line: <input type="range" min="0" max="50" value="0" class="slider" id="lengthForLine"></label>
+    <label>Claw: <input type="range" min="0" max="45" value="0" class="slider" id="jointForClaw"></label>
+  </div>
+</body>
+</html>

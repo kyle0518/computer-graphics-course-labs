@@ -340,6 +340,10 @@ def main():
     parser.add_argument("--pages", action="store_true", help="check the exact packaged project site")
     parser.add_argument("--screenshots", type=Path, help="optional directory for screenshot evidence")
     args = parser.parse_args()
+    if args.pages:
+        from original_smoke import run as run_original
+        run_original(args)
+        return
     if args.screenshots:
         args.screenshots.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory() as tmp:

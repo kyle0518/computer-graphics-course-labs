@@ -1,97 +1,46 @@
 # Computer Graphics Course Labs · 電腦圖學作品集
 
-兩個互動圖學實驗與期末作品 **The Little Prince Snake Game · 星途貪食蛇**。瀏覽器就能運作，不需要登入或安裝前端套件。
+期末作品使用原版 WebGL 程式及場景。HW1 和 HW2 忠實重現原作的圖元、機械臂及控制方式，沒有加入新的玩法。期末作品另有分開標示的平面改編版。
 
-**[Live Demo →](https://kyle0518.github.io/computer-graphics-course-labs/labs/)** · 從作品集挑選實驗或期末遊戲。
+**[Live Demo →](https://kyle0518.github.io/computer-graphics-course-labs/labs/)** · 選擇原版作業或期末作品。
 
-| 作品 | 可以做什麼 | 線上體驗 | 原始碼入口 |
-| --- | --- | --- | --- |
-| Lab 01 · Geometry Playground | 畫出六種幾何圖元，檢視三角扇如何填滿多邊形。 | [開啟繪圖實驗](https://kyle0518.github.io/computer-graphics-course-labs/labs/geometry/) | [原始碼](labs/geometry/index.html) |
-| Lab 02 · Articulated Arm | 移動底座、父子關節、前臂與夾爪，或指定手腕目標求解。 | [開啟關節實驗](https://kyle0518.github.io/computer-graphics-course-labs/labs/articulated-arm/) | [原始碼](labs/articulated-arm/index.html) |
-| Final Project · The Little Prince Snake Game | 在 11 × 11 的小星球上收集玫瑰，避開邊界與星尾。 | [玩期末遊戲](https://kyle0518.github.io/computer-graphics-course-labs/) | [原始碼](index.html) |
-
-## 在本機開啟
-
-支援 ES modules 和 Canvas 的現代瀏覽器即可。支援 WebGL 2 時可玩立體遊戲並使用實驗的 GPU 繪圖；否則使用 Canvas 2D。下載並解壓縮 repo，或用 Git 取得，在根目錄啟動靜態伺服器：
-
-```sh
-python -m http.server 8000 --bind 127.0.0.1
-```
-
-- [實驗首頁](http://127.0.0.1:8000/labs/)：挑選兩個實驗與期末遊戲。Windows 若只有 Python Launcher，請以 `py -3` 代替 `python`；用完按 **Ctrl+C**。
-- [公開版同款 WebGL 遊戲](http://127.0.0.1:8000/?view=procedural)：狐狸、玫瑰、小行星和星空由程式生成。公開版預設使用這個視角；WebGL 不支援或中斷時，保留當前進度並切回 Canvas。
-- [平面遊戲](http://127.0.0.1:8000/?view=2d)：從 Canvas 開始。沒有伺服器時也可雙擊本機的 `index.html` 玩平面版。
-- [原始本機 WebGL 遊戲](http://127.0.0.1:8000/)：保留原有 OBJ、材質、陰影及天空盒。桌機自動載入，小螢幕、觸控或省流量模式可按「載入 3D」。完整資源約 26.4 MiB，不進入 GitHub Pages 展示包。
-
-## Lab 01：Geometry Playground
-
-1. 在[繪圖實驗](http://127.0.0.1:8000/labs/geometry/)按 **Clear**，選 **Circle**，把 **Circle segments** 調到 3，點一下畫板。
-2. 將 segments 調到 48，再蓋第二個圖形。切換 **Show triangles**；兩個 Circle 分別用 1 和 46 個三角形。
-3. 換點、橫線、直線、三角形或正方形。墨色、尺寸與分段數只作用於下一筆。畫板最多 128 筆，可復原、清空或重載範例。
-
-用滑鼠、觸控蓋印，或聚焦畫板後用方向鍵移動游標、**Shift+方向鍵** 微調、**Enter** 蓋印。*Fill triangles* 只計入形狀本身，不計拆解線或游標。
-
-## Lab 02：Articulated Arm
-
-1. 在[關節實驗](http://127.0.0.1:8000/labs/articulated-arm/)選 **Inspect** 並調整 **Shoulder**，觀察下游結構如何跟著移動。
-2. 點一下底座上方。若可及，顯示 **Target reached**，下方列出手腕座標。
-3. 按 **Flip elbow bend**，肩、肘角度改變，但手腕留在同一點。移動底座或調整前臂長度，手臂會重新解算；若目標超出可及範圍，手腕停在最近的可及位置。
-
-畫板原點在左上，x 向右、y 向下。目標是手腕，不是夾爪尖端。聚焦畫板後可用方向鍵調整目標、**Shift** 微調，按 **Esc** 或 **Release target** 解除。直接調整肩或肘也會退出追蹤。
-
-## Final Project：星途貪食蛇
-
-1. 按 **空白鍵** 或「開始遊戲」。先不要轉彎：狐狸朝右走三格，就能摘到第一朵玫瑰。
-2. 「玫瑰」會顯示 **1**，身體從三格變成四格。再直走兩格就到最右側，請在下一步前轉向上或下。
-3. 按空白鍵暫停，確認狐狸停止移動，再按一次繼續。碰到邊界或自己的星尾，畫面會保留最後的棋盤、得分和失敗原因。
-4. 按「再玩一局」立即重新開始，或按 **R** 回到準備畫面。一般對局最高紀錄會保存在此瀏覽器；若瀏覽器不允許儲存，則只保留到分頁關閉或重新整理為止。
-
-| 操作 | 鍵盤 | 觸控／滑鼠 |
+| 原版作品 | 線上入口 | 可以做什麼 |
 | --- | --- | --- |
-| 移動 | WASD 或方向鍵 | 方向按鈕或在棋盤上滑動 |
-| 開始、暫停、繼續、再玩 | 空白鍵 | 對應的黃色按鈕 |
-| 回到準備畫面 | R | 重置 |
-| 全景 → 跟隨 → 平面 | V | 視角按鈕；跟隨視角可用滑鼠拖曳，右上角有小地圖 |
-| 切換自動尋路 | C | 自動 |
+| HW1 · 幾何圖元 | [開啟原版 HW1](https://kyle0518.github.io/computer-graphics-course-labs/labs/geometry/) | 在黑色畫布蓋印點、線、三角形、正方形與圓。 |
+| HW2 · 階層機械臂 | [開啟原版 HW2](https://kyle0518.github.io/computer-graphics-course-labs/labs/articulated-arm/) | 用七個滑桿觀察底座、比例、肩肘、前臂與夾爪變換。 |
+| Final · The Little Prince | [開啟原版期末作品](https://kyle0518.github.io/computer-graphics-course-labs/) | 在原版星空與光影場景移動狐狸、收集玫瑰，切換原有的兩種攝影機。 |
 
-轉向以棋盤為準，不隨鏡頭旋轉。最多可預先輸入兩次轉彎，不能原地迴轉。切換分頁或視窗失去焦點會自動暫停。
+## 原版操作
 
-**中途離開：** 暫停時會把棋盤、方向和練習狀態存在瀏覽器，不會上傳。用同一個瀏覽器重開同一網站，按「載入上局」先查看盤面，再按空白鍵繼續。先前排隊的轉向和未走完的時間不會沿用。開始新局、重置、過關或失敗會清除存檔。瀏覽器禁止儲存時仍可遊玩，但重新整理後無法復原。
+- **HW1：** `P` 點、`H` 橫線、`V` 直線、`T` 三角形、`Q` 正方形、`C` 圓；`R/G/B` 選色。按 `Q`、`B` 後點一下畫布會蓋印藍色正方形。每種圖元保留最近五筆。畫布旁的按鍵將觸控轉成相同的原版鍵盤指令。
+- **HW2：** 使用原版畫布下方的七個滑桿。先改 **Translate-X** 或 **Translate-Y** 移動整個機械臂，再移動 **First** 比較父關節如何帶動前臂與夾爪。**Size** 縮放整體；**Second**、**Line** 與 **Claw** 分別控制第二個關節、連桿長度與夾爪。
+- **期末：** 剛開啟是原版第一人稱，狐狸會持續移動。`W/A/S/D` 轉向，拖曳畫布轉動視角，`V` 切換原版全景；全景可看到狐狸、玫瑰與投下陰影的紅色飛機。`C` 切換原版自動移動。撿玫瑰加速並得分，越界回到起點。原版不是後來改編的格子貪食蛇。
 
-**練習局：** 按 C 再開始，觀察自動尋路如何繞開星尾。它每步重新計算到玫瑰的路線，不保證一定過關。只要本局開過自動，之後的分數就不再更新最佳紀錄，即使中途關閉也一樣。重置或再玩一局可恢復正常計分。
+需要支援 **WebGL 2** 的現代瀏覽器。原版期末作品載入現有模型與大尺寸星空貼圖，需要等待下載；不支援 WebGL 2 時可手動選擇 [平面改編版（非原作）](https://kyle0518.github.io/computer-graphics-course-labs/alternate/)。改編版保留自己的 11×11 棋盤、星尾、觸控、存檔與練習模式，與原版規則不同。
 
-## 測試與開發
+## 本機使用
 
-規則和繪圖分開。蛇每步從 380 毫秒開始，每朵玫瑰縮短 12 毫秒，最快 115 毫秒；可進入同一步將離開的尾端。起始佔三格，最高分為 **118**。
-
-在 Node.js 22 或以上執行，不需要 npm 安裝：
+需 Node.js 22 或以上。於專案根目錄執行以下命令（不需要下載 npm 套件）：
 
 ```sh
-node --test
 node build-pages.js
+python -m http.server 8000 --bind 127.0.0.1 --directory _site
 ```
 
-測試涵蓋遊戲規則、三角扇面積與片數、指標座標、正逆向運動學和程序幾何。打包目錄 `_site` 必須尚未存在；若已用過，先把舊目錄移開。
+開啟 [127.0.0.1:8000](http://127.0.0.1:8000/)。在 Windows，可用 `py -3` 代替 `python`。若 `_site` 已存在，請將它移開再重建，避免上一版檔案混入。`course-originals/final/` 保存原始 HTML 與 WebGL 程式；打包只加上導覽、清楚標示的錯誤狀態、觸控按鍵與手機尺度。本機源碼中的改編遊戲 `index.html` 與額外幾何、逆向運動學練習 `labs/` 保留作為獨立開發內容，不是線上三個原版的入口。
 
-可在 Python 虛擬環境中執行瀏覽器測試：
+原版期末作品的程式與入口對應 [原始公開 commit `8be8c48`](https://github.com/kyle0518/computer-graphics-course-labs/tree/8be8c48f77b156cc1fb4d431d6c740e5826db707)，渲染器保持逐位元組一致。HW1/HW2 在 course-faithful/ 重新撰寫最小的 WebGL 接線與頁面，重現原作幾何、配色、控制及限制；沒有把課堂起始模板、講義、說明文字或繳交內容打包。這是非官方課程展示；[素材與程式來源](course-site/credits.html)列出可辨識的署名與尚未確認的第三方來源，不把它們一併宣告成可任意再利用。
+
+## 驗證與發布
+
+`node --test` 執行獨立的幾何、運動學與改編遊戲邏輯測試。另可在 Python 虛擬環境使用 Playwright 走原版入口：
 
 ```sh
 python -m pip install "playwright>=1.45,<2"
 python -m playwright install chromium
-python tests/browser_smoke.py --pages
-python tests/browser_smoke.py
+python tests/original_smoke.py
 ```
 
-已有 Chromium 時可加 `--chromium /path/to/chromium`。前一個測試用實際專案子路徑開啟打包結果，走桌機、手機、遊戲得分與續玩、視角、WebGL 中斷、兩個實驗及 Canvas 備援；後一個保護原有本機 WebGL。測試只用本機伺服器，遊玩不需要這些套件。
+有現成的 Chromium 可加 `--chromium /path/to/chromium`。這組測試用 GitHub Pages 的相對子路徑開啟 `_site`，檢查原版完整星空、相機切換、原版得分、兩個實驗原操作、手機縮放／觸控與不支援 WebGL 2 時的替代模式。
 
-- 實驗核心：[幾何與運動學](labs/shared/model.mjs)、[WebGL／Canvas 繪圖](labs/shared/stage.mjs)。
-- 期末作品：[遊戲規則](game.js)、[控制與畫面切換](play.js)、[程序式 WebGL](renderer/)。
-- 原始本機版保留 [WebGL.js](WebGL.js)、[cuon-matrix.js](cuon-matrix.js) 作者標註與 [webgl-utils.js](webgl-utils.js) 聲明。舊狐狸檔案標有 PixelMannen，但模型、材質與天空盒的來源或再發布條件未完整確認，不收進展示包。
-
-回報問題時請提供瀏覽器、顯示模式與重現步驟。修改規則請附回歸測試；修改實驗請用桌機及觸控尺寸操作一次。公開版使用實例繪製星尾，尾巴變長不需增加繪圖呼叫數，不代表已量測實體裝置的 FPS。
-
-### GitHub Pages
-
-[工作流程](.github/workflows/pages.yml)只接受手動執行。前往 **Actions → Computer Graphics Pages → Run workflow**，選擇 `main`，先不要勾選 **publish**，即可測試與打包。[打包清單](build-pages.js)不含作業文件、備份、測試、舊模型／貼圖或第三方 3D 輔助程式。
-
-Pages 的 **Source** 設為 **GitHub Actions**，部署使用 `github-pages` 環境且限於 `main`。核對打包結果後才勾選 **publish**。網站根路徑開啟期末遊戲，作品集入口在 `labs/`。
+[Pages 工作流程](.github/workflows/pages.yml)僅能在 `main` 手動執行；未勾選 `publish` 只建置，不部署。`build-pages.js` 逐檔核對原版素材摘要並列出完整打包清單；不發布無關模型、資料夾、報告或其他課堂素材。

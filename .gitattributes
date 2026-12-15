@@ -1,0 +1,2 @@
+# Preserve the explicitly archived original assignment bytes and line endings.
+/course-originals/** -text -whitespace
