@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
+const shell = require('./course-site/shell.cjs');
 const destination = path.join(__dirname, '_site');
 const files = new Map();
 
@@ -50,51 +51,10 @@ const finalRenderer = source('course-originals/final/WebGL.js');
 assert.equal(sha256(finalRenderer), 'f47ebb24735a6d63b7ddc8ea0708f990b4796e1c1196842fc3d1b819b2c3615d');
 publish('WebGL.js', finalRenderer);
 
-const button = (key, title, group = '', initial = false) =>
-  '<button type="button" data-key="' + key + '"' +
-  (group ? ' data-key-group="' + group + '" aria-pressed="' + initial + '"' : '') +
-  '>' + title + '</button>';
-const originalControls = {
-  final: [
-    button('w','↑ 上'),button('a','← 左'),button('s','↓ 下'),button('d','→ 右'),
-    button('v','V 切換視角'),button('c','C 自動移動'),
-  ].join(''),
-  hw1: [
-    button('p','P 點','shape',true),button('h','H 橫線','shape'),button('v','V 直線','shape'),
-    button('t','T 三角形','shape'),button('q','Q 正方形','shape'),button('c','C 圓','shape'),
-    button('r','R 紅','ink',true),button('g','G 綠','ink'),button('b','B 藍','ink'),
-  ].join(''),
-  hw2: '',
-};
-const names = { final: 'The Little Prince · 期末作品原版', hw1: 'HW1 · 幾何圖元原版', hw2: 'HW2 · 階層機械臂原版' };
-const guidance = {
-  final: '原版會立即開始移動。WASD 操作，V 切換成可看到狐狸、玫瑰和飛機的全景，C 切換自動移動。',
-  hw1: '原版：用 P、H、V、T、Q、C 選圖元，R、G、B 選色，再點畫布。每種圖元保留最近五筆。',
-  hw2: '原版：使用畫布下的七個滑桿。移動底座、調整尺寸，再試著拉長線段和轉動夾爪。',
-};
 function originalPage(kind, target) {
   const bytes = source((kind === 'final' ? 'course-originals/' : 'course-faithful/') + kind + '/index.html');
   if (kind === 'final') assert.equal(sha256(bytes), '69c388ff48b192d056b5997fa7111790c36e42911114464fea218682dd16015c');
-  const prefix = kind === 'final' ? './' : '../../';
-  const nav = '<nav class="course-nav" aria-label="作品導覽"><a href="' + prefix +
-    'labs/">電腦圖學作品集</a>' + (kind === 'final' ? '<a href="./alternate/">平面改編版（非原作）</a>' : '<a href="../../">期末作品原版</a>') +
-    '<a href="' + prefix + 'credits.html">來源</a></nav>';
-  const controls = '<div class="course-controls" data-course-controls hidden aria-label="原版鍵盤映射">' + originalControls[kind] + '</div>';
-  const error = '<p class="course-error" data-original-error hidden>' + (kind === 'final'
-    ? '也可以開啟 <a href="./alternate/">平面改編版</a>（不是原版）。'
-    : '這項原版作業需要 WebGL 2，請以支援的瀏覽器開啟。') + '</p>';
-  let page = bytes.toString('utf8')
-    .replace('<html>', '<html lang="zh-Hant">')
-    .replace(/<title>[^<]*<\/title>/, '<title>' + names[kind] + '</title>')
-    .replace('</head>', '  <meta name="viewport" content="width=device-width, initial-scale=1">\n' +
-      '    <link rel="stylesheet" href="' + prefix + 'original.css">\n' +
-      '    <script src="' + prefix + 'original.js" defer></script>\n</head>')
-    .replace('<body onload="main()">', '<body data-original="' + kind + '">\n' + nav +
-      '\n<p class="course-note">' + guidance[kind] + '</p><p class="course-note" role="status" data-original-state>正在載入原版…</p>\n' + error + controls)
-    .replace('<canvas id="webgl"', '<canvas id="webgl" aria-label="' + names[kind] + '"');
-  assert.ok(page.includes('data-original="' + kind + '"') && !page.includes('onload="main()"'),
-    'Original entry point changed: ' + kind);
-  publish(target, page);
+  publish(target, shell.originalPage(bytes.toString('utf8'), kind));
 }
 originalPage('final', 'index.html');
 
@@ -104,7 +64,7 @@ originalPage('hw2', 'labs/articulated-arm/index.html');
 add('course-faithful/hw1/WebGL.js', 'labs/geometry/WebGL.js');
 add('course-faithful/hw2/WebGL.js', 'labs/articulated-arm/WebGL.js');
 add('course-site/lab-gpu.js', 'lab-gpu.js');
-add('course-site/index.html', 'labs/index.html');
+publish('labs/index.html', shell.indexPage());
 add('course-site/original.js', 'original.js');
 add('course-site/original.css', 'original.css');
 add('course-site/credits.html', 'credits.html');

@@ -29,21 +29,29 @@ window.addEventListener('load', async () => {
     fail('原版無法載入。請重新整理，或使用明確標示的替代模式。');
     return;
   }
-  const sendKey = key => document.dispatchEvent(new KeyboardEvent('keydown', { key }));
-  for (const button of controls.querySelectorAll('button[data-key]')) {
+  const keyButtons = [...controls.querySelectorAll('button[data-key]')];
+  for (const button of keyButtons) {
     button.addEventListener('click', () => {
-      sendKey(button.dataset.key);
-      const group = button.dataset.keyGroup;
-      if (group) for (const other of controls.querySelectorAll('[data-key-group="' + group + '"]')) {
-        other.setAttribute('aria-pressed', String(other === button));
-      }
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: button.dataset.key }));
     });
   }
-  // Informational wrappers only; all original controls still work directly.
-  for (const [id, name] of Object.entries({
-    'Translate-X': 'Translate X', 'Translate-Y': 'Translate Y', Size: 'Overall size',
-    jointForFirst: 'First joint', jointForSecond: 'Second joint',
-    lengthForLine: 'Line length', jointForClaw: 'Claw angle',
-  })) document.getElementById(id)?.setAttribute('aria-label', name);
-  controls.hidden = !controls.querySelector('button');
+  const choices = keyButtons.filter(button => button.dataset.keyGroup);
+  if (choices.length) document.addEventListener('keydown', event => {
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
+    const selected = choices.find(button => button.dataset.key === event.key);
+    if (!selected) return;
+    // Mirror the original lab's selected drawing mode for either input method.
+    for (const other of choices) if (other.dataset.keyGroup === selected.dataset.keyGroup) {
+      other.setAttribute('aria-pressed', String(other === selected));
+    }
+  });
+  // The readout mirrors the native range input without setting its value.
+  for (const chip of document.querySelectorAll('[data-slider-value]')) {
+    const slider = document.getElementById(chip.dataset.sliderValue);
+    if (!slider) continue;
+    const update = () => { chip.value = slider.value + chip.dataset.unit; };
+    slider.addEventListener('input', update);
+    update();
+  }
+  controls.hidden = !controls.querySelector('button, input');
 });
