@@ -50,7 +50,8 @@ for (const [name, digest] of Object.entries(glAssets)) {
 }
 const finalRenderer = source('course-originals/final/WebGL.js');
 assert.equal(sha256(finalRenderer), 'f47ebb24735a6d63b7ddc8ea0708f990b4796e1c1196842fc3d1b819b2c3615d');
-publish('WebGL.js', buildFinal(finalRenderer.toString('utf8'), source('course-runtime/final-support.js').toString('utf8')));
+publish('WebGL.js', buildFinal(finalRenderer.toString('utf8'), source('course-runtime/final-support.js').toString('utf8'),
+  source('course-runtime/final-camera.js').toString('utf8')));
 
 function originalPage(kind, target) {
   const bytes = source((kind === 'final' ? 'course-originals/' : 'course-faithful/') + kind + '/index.html');

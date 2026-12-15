@@ -65,7 +65,8 @@ body[data-original=final] h1 { font-family: Georgia, "Times New Roman", serif; f
 body[data-original-state=unavailable] .scene-top [data-original-state] { color: var(--accent); }
 .scene-display { background: #080a0c; text-align: center; }
 #webgl { display: block; width: min(100%, 560px); height: auto; aspect-ratio: 1; margin-inline: auto; }
-body[data-original=final] #webgl { width: min(100%, 1000px); }
+body[data-original=final] #webgl { width: min(100%, 1000px); touch-action: none; cursor: grab; }
+body[data-original=final] #webgl:active { cursor: grabbing; }
 body[data-original=hw1] #webgl { touch-action: manipulation; }
 body[data-original-state=unavailable] #webgl { display: none; }
 .scene figcaption { padding: .7rem .9rem; border-top: 1px solid var(--soft-line); color: var(--muted); font-size: .84rem; }

@@ -11,18 +11,19 @@ const { buildFinal } = require('../course-runtime/build-final.cjs');
 const read = name => readFileSync(path.resolve(__dirname, '..', name), 'utf8');
 const archive = read('course-originals/final/WebGL.js');
 const helpers = read('course-runtime/final-support.js');
-const generated = buildFinal(archive, helpers);
+const camera = read('course-runtime/final-camera.js');
+const generated = buildFinal(archive, helpers, camera);
 
 test('the maintained renderer derives deterministically from the pinned archive', () => {
   assert.equal(createHash('sha256').update(archive).digest('hex'),
     'f47ebb24735a6d63b7ddc8ea0708f990b4796e1c1196842fc3d1b819b2c3615d');
-  assert.equal(generated, buildFinal(archive, helpers));
-  assert.throws(() => buildFinal(archive.replace('function initCubeTexture(', 'function missing('), helpers),
+  assert.equal(generated, buildFinal(archive, helpers, camera));
+  assert.throws(() => buildFinal(archive.replace('function initCubeTexture(', 'function missing('), helpers, camera),
     /Invalid archival renderer section/);
   // The original shaders and gameplay tick are published without edits.
   const shaders = (source, end) => source.slice(source.indexOf('var VSHADER_'), source.indexOf(end));
   assert.equal(shaders(archive, 'function compileShader('), shaders(generated, '/////BEGIN:'));
-  const tick = source => source.slice(source.indexOf('    var tick = function()'), source.indexOf('/////Call drawOneObject()'));
+  const tick = source => source.slice(source.indexOf('    var tick = function()'), source.indexOf('  tick();') + '  tick();'.length);
   assert.equal(tick(generated), tick(archive));
 });
 

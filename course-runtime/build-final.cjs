@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 
 // Build from the checksum-pinned archival original. The edits below target
 // named sections with exact guards so drift cannot silently affect the scene.
-function buildFinal(archived, helpers) {
+function buildFinal(archived, helpers, camera) {
   function once(find, replacement) {
     const first = archived.indexOf(find);
     assert.ok(first >= 0 && archived.indexOf(find, first + find.length) === -1,
@@ -54,8 +54,28 @@ function buildFinal(archived, helpers) {
       'drawOneObjectOffScreen(' + mesh + ', mdlMatrix)');
   }
 
+  section('function mouseDown(ev)', 'function keydown(ev)', '');
+  once('var mouseLastX, mouseLastY;\nvar mouseDragging = false;',
+    'var cancelCameraDrag;\nvar thirdPersonLook = {yaw: 0, pitch: 0};');
+  once('var angleX = 0, angleY = 0;', 'var angleX = 0, angleY = 0; // camera yaw and pitch offsets');
+  section('    canvas.onmousedown =', '    document.onkeydown =',
+    '    cancelCameraDrag = bindFinalCameraDrag(canvas, (dx, dy, width, height) => {\n' +
+    '      const look = finalDragAngles([cameraDirX, cameraDirY, cameraDirZ], angleX, angleY, dx, dy, width, height);\n' +
+    '      angleX = look.yaw;\n' +
+    '      angleY = look.pitch;\n' +
+    '      draw();\n' +
+    '    });\n');
+  section('function keydown(ev)', "  if(ev.key == 'w')", 'function keydown(ev){\n');
+  once("  else if(ev.key == 'v'){", "  else if(ev.key == 'v'){\n    cancelCameraDrag?.();");
+  once('      angleX = 0;\n      angleY = 0;', '      angleX = thirdPersonLook.yaw;\n      angleY = thirdPersonLook.pitch;');
+  once("      view = 'fpv';\n      cameraX = record.cameraX;",
+    "      thirdPersonLook = {yaw: angleX, pitch: angleY};\n      view = 'fpv';\n      cameraX = record.cameraX;");
+  section('    let rotateMatrix = new Matrix4();\n    rotateMatrix.setRotate(angleY, 1, 0, 0);',
+    '    var vpFromCamera = new Matrix4();',
+    '    newViewDir = new Vector3(finalCameraDirection([cameraDirX, cameraDirY, cameraDirZ], angleX, angleY));\n\n');
+
   const mark = '// Maintained derivation of the archived Little Prince renderer (course-originals/final/WebGL.js).\n';
-  return mark + helpers + '\n' + archived;
+  return mark + helpers + '\n' + camera + '\n' + archived;
 }
 
 module.exports = { buildFinal };
