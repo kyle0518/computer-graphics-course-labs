@@ -1,5 +1,7 @@
 # The Little Prince Snake Game · 星途貪食蛇
 
+**[Live Demo →](https://kyle0518.github.io/The-Little-Prince-Snake-Game/)** · 直接玩平面版（支援鍵盤與觸控）
+
 帶狐狸在 11 × 11 的小星球上找玫瑰。每摘一朵，尾巴多一格、移動也更快。避開邊界與自己的星尾，填滿 121 格就過關。遊戲保留原有的狐狸、玫瑰模型和星空場景，也提供不需 WebGL 的平面玩法。
 
 ## 直接開始
